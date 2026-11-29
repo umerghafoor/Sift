@@ -1,22 +1,22 @@
 :root {
-  --bg: #d3e0f9;
-  --surface: #f1f4fa;
-  --surface-2: #e3eaf7;
-  --border: #c2d2f0;
-  --text: #16213a;
-  --muted: #5f7090;
-  --accent: #2f6ff2;
-  --accent-2: #5d93ff;
-  --accent-soft: #eef3fd;
-  --good: #19a26a;
-  --warn: #c07012;
-  --danger: #e0484f;
+  --bg: #dfe4ec;
+  --surface: #f1f3f7;
+  --surface-2: #e4e8ef;
+  --border: #c9d0dc;
+  --text: #2b3344;
+  --muted: #6c7588;
+  --accent: #5d7fbd;
+  --accent-2: #86a0d2;
+  --accent-soft: #d9e0ec;
+  --good: #6b9c7c;
+  --warn: #b48a52;
+  --danger: #c56d72;
 
   /* Claymorphism: puffy, soft-lit surfaces. */
-  --clay: inset 0 4px 6px rgba(255, 255, 255, 0.95), inset 0 -6px 12px rgba(30, 60, 130, 0.12);
-  --clay-sm: inset 0 3px 4px rgba(255, 255, 255, 0.95), inset 0 -4px 8px rgba(30, 60, 130, 0.12);
-  --clay-in: inset 0 3px 8px rgba(30, 60, 130, 0.16), inset 0 -2px 3px rgba(255, 255, 255, 0.7);
-  --clay-blue: inset 0 4px 6px rgba(255, 255, 255, 0.4), inset 0 -6px 12px rgba(10, 40, 140, 0.35);
+  --clay: inset 0 4px 6px rgba(255, 255, 255, 0.95), inset 0 -6px 12px rgba(55, 70, 100, 0.12);
+  --clay-sm: inset 0 3px 4px rgba(255, 255, 255, 0.95), inset 0 -4px 8px rgba(55, 70, 100, 0.12);
+  --clay-in: inset 0 3px 8px rgba(55, 70, 100, 0.16), inset 0 -2px 3px rgba(255, 255, 255, 0.7);
+  --clay-blue: inset 0 4px 6px rgba(255, 255, 255, 0.4), inset 0 -6px 12px rgba(30, 45, 80, 0.35);
 
 
   --radius: 30px;
@@ -90,19 +90,19 @@ button.primary {
   --ic-body: url(#ytv-white);
   --ic-edge: #b9cbef;
   --ic-sym: url(#ytv-blue);
-  --ic-sym-solid: #2d72f2;
+  --ic-sym-solid: #5d7fbd;
 }
 
 button.primary:active:not(:disabled) {
   background: linear-gradient(150deg, var(--accent), var(--accent-2));
-  box-shadow: inset 4px 5px 10px rgba(0, 30, 120, 0.4);
+  box-shadow: inset 4px 5px 10px rgba(30, 45, 80, 0.4);
   color: #fff;
 }
 
 button.danger {
   color: var(--danger);
-  --ic-body: url(#ytv-red);
-  --ic-edge: #a51e2a;
+  --ic-body: url(#ytv-rose);
+  --ic-edge: #97526e;
 }
 
 input,

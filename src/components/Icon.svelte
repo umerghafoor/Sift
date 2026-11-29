@@ -1,12 +1,10 @@
 <script lang="ts">
-  import { icons, type IconName } from "../lib/icons";
+  import { icons, tones, type IconName } from "../lib/icons";
 
   let { name, size = 32 }: { name: IconName; size?: number } = $props();
 
   const def = $derived(icons[name]);
-  const tone = $derived(
-    "tone" in def && def.tone === "red" ? "--ic-body: url(#ytv-red); --ic-edge: #a51e2a" : undefined
-  );
+  const tone = $derived(`--tone-body: url(#ytv-${def.tone}); --tone-edge: ${tones[def.tone].edge}`);
 </script>
 
 <svg class="ic" viewBox="0 0 24 24" width={size} height={size} style={tone} aria-hidden="true">
@@ -29,12 +27,12 @@
     stroke-linejoin: round;
   }
   .e {
-    fill: var(--ic-edge, #1846b5);
-    stroke: var(--ic-edge, #1846b5);
+    fill: var(--ic-edge, var(--tone-edge));
+    stroke: var(--ic-edge, var(--tone-edge));
   }
   .b {
-    fill: var(--ic-body, url(#ytv-blue));
-    stroke: var(--ic-body, url(#ytv-blue));
+    fill: var(--ic-body, var(--tone-body));
+    stroke: var(--ic-body, var(--tone-body));
   }
   .h {
     fill: url(#ytv-shine);
@@ -63,13 +61,13 @@
     stroke: var(--ic-sym-solid, #fff);
   }
   .ic :global(.as) {
-    stroke: #ff9a2e;
+    stroke: #df9b5f;
   }
   .ic :global(.gs) {
-    stroke: #2fc25a;
+    stroke: #79ad86;
   }
   .ic :global(.rs) {
-    stroke: #ee3a45;
+    stroke: #d4737a;
     stroke-width: 2.4;
   }
   .ic :global(.t) {

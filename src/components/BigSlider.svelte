@@ -105,7 +105,7 @@
     transform: translate(-50%, -50%);
     border-radius: 50%;
     background: var(--surface);
-    box-shadow: inset 0 3px 4px #fff, inset 0 -5px 9px rgba(30, 60, 130, 0.2);
+    box-shadow: inset 0 3px 4px #fff, inset 0 -5px 9px rgba(55, 70, 100, 0.2);
     outline: 3px solid var(--accent);
     transition: width 0.1s, height 0.1s;
     pointer-events: none;

@@ -1,44 +1,99 @@
 <script lang="ts">
+  import { onDestroy } from "svelte";
   import { store } from "../lib/store.svelte";
   import Icon from "./Icon.svelte";
   import VideoCard from "./VideoCard.svelte";
 
-  const TRIGGER = 80;
-  const MAX = 140;
+  const TRIGGER = 72;
 
   let scroller: HTMLElement;
-  let startY: number | null = null;
-  let pull = $state(0);
-  let releasing = $state(false);
+  let stretch = $state(0);
+  let springing = $state(false);
 
-  const armed = $derived(pull >= TRIGGER);
+  let touching = false;
+  let edgeY: number | null = null;
+  let edge: "top" | "bottom" | null = null;
+  let lastTop = 0;
+  let lastTime = 0;
+  let velocity = 0;
+  let bounceTimer: ReturnType<typeof setTimeout> | undefined;
+
   const busy = $derived(!!store.busy);
-  const indicatorY = $derived(busy ? 24 : pull - 48);
+  const pull = $derived(Math.max(0, stretch));
+  const armed = $derived(pull >= TRIGGER);
+  const indicatorY = $derived(busy ? 22 : pull - 50);
 
-  function start(y: number) {
-    if (busy || scroller.scrollTop > 0) return;
-    startY = y;
-    releasing = false;
+  // Rubber band: resistance grows the further you pull (iOS-style curve).
+  function rubber(d: number): number {
+    const h = scroller.clientHeight * 0.45;
+    return h * (1 - 1 / ((d * 0.55) / h + 1));
   }
 
-  function move(y: number) {
-    if (startY === null) return;
-    if (scroller.scrollTop > 0) {
-      startY = null;
-      pull = 0;
+  const atTop = () => scroller.scrollTop <= 0;
+  const atBottom = () => scroller.scrollTop + scroller.clientHeight >= scroller.scrollHeight - 1;
+
+  function release() {
+    springing = true;
+    stretch = 0;
+  }
+
+  function onTouchStart(e: TouchEvent) {
+    touching = true;
+    springing = false;
+    clearTimeout(bounceTimer);
+    edge = null;
+    edgeY = e.touches[0].clientY;
+  }
+
+  function onTouchMove(e: TouchEvent) {
+    const y = e.touches[0].clientY;
+    if (!edge) {
+      if (atTop() && y > edgeY!) edge = "top";
+      else if (atBottom() && y < edgeY!) edge = "bottom";
+      else {
+        edgeY = y;
+        return;
+      }
+      edgeY = y;
+    }
+    const d = edge === "top" ? y - edgeY! : edgeY! - y;
+    if (d <= 0) {
+      stretch = 0;
+      edge = null;
+      edgeY = y;
       return;
     }
-    const dy = y - startY;
-    pull = dy <= 0 ? 0 : Math.min(MAX, dy * 0.55);
+    stretch = edge === "top" ? rubber(d) : -rubber(d);
   }
 
-  function end() {
-    if (startY === null) return;
-    startY = null;
-    releasing = true;
-    if (armed) void store.sync();
-    pull = 0;
+  function onTouchEnd() {
+    touching = false;
+    if (edge === "top" && armed && !busy) void store.sync();
+    edge = null;
+    release();
   }
+
+  // A fast fling that hits an edge gets a small bounce.
+  function onScroll() {
+    const now = performance.now();
+    const top = scroller.scrollTop;
+    const dt = now - lastTime;
+    if (dt > 0 && dt < 100) velocity = (top - lastTop) / dt;
+    lastTop = top;
+    lastTime = now;
+    if (touching || Math.abs(velocity) < 0.6) return;
+    const hitTop = top <= 0 && velocity < 0;
+    const hitBottom = atBottom() && velocity > 0;
+    if (!hitTop && !hitBottom) return;
+    const amount = Math.min(70, Math.abs(velocity) * 28);
+    velocity = 0;
+    springing = false;
+    stretch = hitTop ? amount : -amount;
+    clearTimeout(bounceTimer);
+    bounceTimer = setTimeout(release, 90);
+  }
+
+  onDestroy(() => clearTimeout(bounceTimer));
 </script>
 
 <div class="wrap">
@@ -47,7 +102,7 @@
       class="indicator"
       class:armed
       class:spin={busy}
-      class:releasing
+      class:springing
       style="transform: translate(-50%, {indicatorY}px) rotate({pull * 3}deg); opacity: {busy
         ? 1
         : Math.min(1, pull / TRIGGER)}"
@@ -61,28 +116,31 @@
     role="feed"
     aria-busy={busy}
     bind:this={scroller}
-    ontouchstart={(e) => start(e.touches[0].clientY)}
-    ontouchmove={(e) => move(e.touches[0].clientY)}
-    ontouchend={end}
-    ontouchcancel={end}
+    onscroll={onScroll}
+    ontouchstart={onTouchStart}
+    ontouchmove={onTouchMove}
+    ontouchend={onTouchEnd}
+    ontouchcancel={onTouchEnd}
   >
-    {#if store.items.length === 0}
-      <div class="empty">
-        {#if store.stats.total === 0}
-          <Icon name="sync" size={64} />
-          <p>Log in under <Icon name="menu" size={20} /> → Accounts, then pull down or tap <Icon name="sync" size={20} /></p>
-        {:else}
-          <Icon name="filter" size={64} />
-          <p>Nothing passed yet. Tap <Icon name="sparkle" size={20} /> or <Icon name="list" size={20} /></p>
-        {/if}
-      </div>
-    {:else}
-      <div class="grid">
-        {#each store.items as item (item.id)}
-          <VideoCard {item} onopen={(i) => store.open(i)} />
-        {/each}
-      </div>
-    {/if}
+    <div class="content" class:springing style="transform: translateY({stretch}px)">
+      {#if store.items.length === 0}
+        <div class="empty">
+          {#if store.stats.total === 0}
+            <Icon name="sync" size={64} />
+            <p>Log in under <Icon name="menu" size={20} /> → Accounts, then pull down or tap <Icon name="sync" size={20} /></p>
+          {:else}
+            <Icon name="filter" size={64} />
+            <p>Nothing passed yet. Tap <Icon name="sparkle" size={20} /> or <Icon name="list" size={20} /></p>
+          {/if}
+        </div>
+      {:else}
+        <div class="grid">
+          {#each store.items as item (item.id)}
+            <VideoCard {item} onopen={(i) => store.open(i)} />
+          {/each}
+        </div>
+      {/if}
+    </div>
   </section>
 </div>
 
@@ -96,7 +154,14 @@
     height: 100%;
     overflow-y: auto;
     padding: 20px 24px 40px;
-    overscroll-behavior: contain;
+    overscroll-behavior: none;
+  }
+  .content {
+    will-change: transform;
+  }
+  .content.springing {
+    /* Overshooting curve gives the elastic snap-back. */
+    transition: transform 0.55s cubic-bezier(0.25, 1.5, 0.45, 1);
   }
   .indicator {
     position: absolute;
@@ -112,8 +177,8 @@
     box-shadow: var(--clay);
     pointer-events: none;
   }
-  .indicator.releasing {
-    transition: transform 0.2s, opacity 0.2s;
+  .indicator.springing {
+    transition: transform 0.35s ease, opacity 0.25s;
   }
   .indicator.armed {
     background: var(--accent-soft);

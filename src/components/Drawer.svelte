@@ -34,7 +34,6 @@
   <div class="inner">
     <div class="head">
       <h2>YT Viewr</h2>
-      <button class="x" onclick={close} aria-label="Close menu"><Icon name="close" /></button>
     </div>
 
     <div class="stats">
@@ -103,8 +102,18 @@
   .drawer.open {
     width: 324px;
   }
+  /* Narrow window: slide over the feed instead of squeezing it. */
+  @media (max-width: 760px) {
+    .drawer {
+      position: absolute;
+      top: 0;
+      bottom: 0;
+      right: 84px;
+      z-index: 20;
+    }
+  }
   .inner {
-    width: 324px;
+    width: 312px;
     height: calc(100% - 28px);
     margin: 14px 0 14px 12px;
     border-radius: 40px;
@@ -126,12 +135,10 @@
   .head h2 {
     color: var(--accent);
   }
-  .x {
-    padding: 0 12px;
-  }
   .stats {
     display: grid;
-    grid-template-columns: repeat(3, 1fr);
+    grid-auto-flow: column;
+    grid-auto-columns: 1fr;
     gap: 8px;
     margin-bottom: 8px;
   }
@@ -168,6 +175,7 @@
     text-align: left;
   }
   .group button.on {
+    box-shadow: var(--clay-in);
     background: var(--accent-soft);
     color: var(--accent);
     font-weight: 600;

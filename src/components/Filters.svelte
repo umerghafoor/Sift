@@ -163,7 +163,7 @@
     --ic-body: url(#ytv-white);
     --ic-edge: #b9cbef;
     --ic-sym: url(#ytv-blue);
-    --ic-sym-solid: #2d72f2;
+    --ic-sym-solid: #5d7fbd;
   }
   .buttons button {
     min-width: 88px;
