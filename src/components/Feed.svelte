@@ -5,7 +5,7 @@
   import PostCard from "./PostCard.svelte";
   import TopBar from "./TopBar.svelte";
   import { clock } from "../lib/clock.svelte";
-  import { pop, scratch } from "../lib/sound";
+  import { pop, scratch, scratchOff } from "../lib/sound";
   import VideoCard from "./VideoCard.svelte";
 
   const TRIGGER = 60;
@@ -243,6 +243,8 @@
 
   function onTouchMove(e: TouchEvent) {
     const y = e.touches[0].clientY;
+    // Sound follows the finger only (not the momentum glide after lifting).
+    if (fingerY !== null && Math.abs(y - fingerY) > 0.5) scratch(Math.abs(y - fingerY));
     fingerY = y;
     if (!edge) {
       // Measure from where the finger was, so the first movement counts.
@@ -274,6 +276,7 @@
   let wheelIdle: ReturnType<typeof setTimeout> | undefined;
   function onWheel(e: WheelEvent) {
     if (touching) return;
+    scratch(Math.abs(e.deltaY));
     clearTimeout(wheelIdle);
     wheelIdle = setTimeout(() => (wheelBlocked = false), 250);
     if (!atTop() && !wheelPull) wheelBlocked = true;
@@ -300,6 +303,7 @@
   }
 
   function onTouchEnd() {
+    scratchOff();
     touching = false;
     fingerY = null;
     if (edge === "top" && armed && !busy) void store.sync();
@@ -361,7 +365,6 @@
     prevTop = top;
     const dt = now - lastTime;
     if (dt > 0 && dt < 100) velocity = (top - lastTop) / dt;
-    if (top !== lastTop) scratch(Math.abs(velocity));
     lastTop = top;
     lastTime = now;
     if (touching || Math.abs(velocity) < 0.6) return;

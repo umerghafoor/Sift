@@ -156,7 +156,13 @@ function startScratch(a: AudioContext) {
   scratchFilter = bp;
 }
 
-/** Call on every scroll event with the speed in px/ms. */
+/** Silence the scratch right away (finger lifted or stopped). */
+export function scratchOff() {
+  clearTimeout(scratchIdle);
+  if (scratchGain && ctx) scratchGain.gain.setTargetAtTime(0, ctx.currentTime, 0.012);
+}
+
+/** Call while the finger (or wheel) is moving the list. */
 export function scratch(speed: number) {
   if (!enabled || scrollVol <= 0.01) return;
   const a = audio();
@@ -164,11 +170,11 @@ export function scratch(speed: number) {
   if (!scratchSrc) startScratch(a);
   void speed; // uniform: same level and tone at any scroll speed
   // Squared so the slider feels even; the default (0.25) is very soft.
-  scratchGain!.gain.setTargetAtTime(scrollVol * scrollVol * 0.35, a.currentTime, 0.06);
+  scratchGain!.gain.setTargetAtTime(scrollVol * scrollVol * 0.35, a.currentTime, 0.012);
   clearTimeout(scratchIdle);
   clearTimeout(scratchStop);
   // Lift the pencil when scrolling pauses; free the nodes a bit later.
-  scratchIdle = setTimeout(() => scratchGain?.gain.setTargetAtTime(0, a.currentTime, 0.08), 90);
+  scratchIdle = setTimeout(scratchOff, 45);
   scratchStop = setTimeout(() => {
     try {
       scratchSrc?.stop();
