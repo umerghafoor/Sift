@@ -14,7 +14,28 @@ function read(): boolean {
   }
 }
 
+const VOL_KEY = "ytv.scrollVol";
+let scrollVol = readVol();
+function readVol(): number {
+  try {
+    const v = parseFloat(localStorage.getItem(VOL_KEY) ?? "");
+    return Number.isFinite(v) ? Math.min(1, Math.max(0, v)) : 0.25;
+  } catch {
+    return 0.25;
+  }
+}
+
 export const sounds = {
+  /** Scroll scratch volume, 0..1 (0 = silent). */
+  get scrollVolume() {
+    return scrollVol;
+  },
+  setScrollVolume(v: number) {
+    scrollVol = Math.min(1, Math.max(0, v));
+    try {
+      localStorage.setItem(VOL_KEY, String(scrollVol));
+    } catch {}
+  },
   get on() {
     return enabled;
   },
@@ -125,7 +146,7 @@ function startScratch(a: AudioContext) {
   const src = a.createBufferSource();
   src.buffer = grainBuffer(a);
   src.loop = true;
-  src.playbackRate.value = 0.2;
+  src.playbackRate.value = 0.12;
   const hp = a.createBiquadFilter();
   hp.type = "highpass";
   hp.frequency.value = 900;
@@ -145,15 +166,16 @@ function startScratch(a: AudioContext) {
 
 /** Call on every scroll event with the speed in px/ms. */
 export function scratch(speed: number) {
-  if (!enabled) return;
+  if (!enabled || scrollVol <= 0.01) return;
   const a = audio();
   if (!a) return;
   if (!scratchSrc) startScratch(a);
   const s = Math.min(1, speed / 3);
   const t = a.currentTime;
-  scratchGain!.gain.setTargetAtTime(0.06 + 0.1 * s, t, 0.06);
-  scratchFilter!.frequency.setTargetAtTime(1500 + 500 * s, t, 0.15);
-  scratchSrc!.playbackRate.setTargetAtTime(0.18 + 0.08 * s, t, 0.15);
+  // Squared so the slider feels even; the default (0.25) is very soft.
+  scratchGain!.gain.setTargetAtTime(scrollVol * scrollVol * 0.5 * (0.4 + 0.6 * s), t, 0.06);
+  scratchFilter!.frequency.setTargetAtTime(1200 + 400 * s, t, 0.2);
+  scratchSrc!.playbackRate.setTargetAtTime(0.12 + 0.05 * s, t, 0.2);
   clearTimeout(scratchIdle);
   clearTimeout(scratchStop);
   // Lift the pencil when scrolling pauses; free the nodes a bit later.

@@ -5,9 +5,11 @@
   import { isFiltered, sourcesFor, store } from "../lib/store.svelte";
   import type { Preset, View } from "../lib/types";
   import Icon from "./Icon.svelte";
+  import BigSlider from "./BigSlider.svelte";
   import { sounds } from "../lib/sound";
 
   let soundsOn = $state(sounds.on);
+  let scrollVol = $state(sounds.scrollVolume);
 
   const pages: { id: View; label: string; icon: IconName }[] = [
     { id: "filters", label: "Edit filters", icon: "edit" },
@@ -92,6 +94,21 @@
         <Icon name={soundsOn ? "volume" : "mute"} /><span>Tap sounds</span>
         <span class="switch" class:on={soundsOn}><span class="knob"></span></span>
       </button>
+      {#if soundsOn}
+        <div class="slider-row" data-noswipe>
+          <span class="slider-label">Scroll sound {Math.round(scrollVol * 100)}</span>
+          <BigSlider
+            thin
+            height={44}
+            label="Scroll sound volume"
+            value={scrollVol}
+            oninput={(v) => {
+              scrollVol = v;
+              sounds.setScrollVolume(v);
+            }}
+          />
+        </div>
+      {/if}
     </div>
 
     <div class="label">ChatGPT</div>
@@ -313,5 +330,15 @@
   .bottom {
     margin-top: auto;
     padding-top: 12px;
+  }
+  .slider-row {
+    padding: 6px 16px 10px;
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+  }
+  .slider-label {
+    font-size: 14px;
+    color: var(--muted);
   }
 </style>
