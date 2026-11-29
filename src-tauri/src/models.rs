@@ -110,6 +110,8 @@ pub struct Verdict {
 pub struct RefreshSummary {
     pub fetched: usize,
     pub logged_in: bool,
+    /// Home's topic chips ("Podcasts", "Science", ...); empty for other lists.
+    pub chips: Vec<String>,
 }
 
 #[derive(Debug, Clone, Serialize)]

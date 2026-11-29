@@ -38,6 +38,7 @@ export interface FeedPayload {
 export interface RefreshSummary {
   fetched: number;
   loggedIn: boolean;
+  chips: string[];
 }
 
 export interface FilterSummary {

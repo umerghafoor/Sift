@@ -42,6 +42,22 @@
     {/if}
   </form>
 
+  {#if store.source === "home" && store.chips.length}
+    <!-- YouTube Home topics. Tap again (or All) to go back to the full feed. -->
+    <div class="chips">
+      <button class:on={!store.chip} disabled={!!store.busy} onclick={() => store.selectChip(null)}>All</button>
+      {#each store.chips as c (c)}
+        <button
+          class:on={store.chip === c}
+          disabled={!!store.busy}
+          onclick={() => store.selectChip(store.chip === c ? null : c)}
+        >
+          {c}
+        </button>
+      {/each}
+    </div>
+  {/if}
+
   <!-- Small clock: fades in as the big one at the top of the feed scrolls away. -->
   <div class="clock" aria-hidden={collapse < 0.5} style="--c: {collapse}">
     <span class="date">{clock.shortDate}</span>
@@ -58,8 +74,8 @@
     padding: 12px 12px 0;
   }
   .search {
-    flex: 1;
-    min-width: 0;
+    flex: 1 1 420px;
+    min-width: 260px;
     height: 56px;
     display: flex;
     align-items: center;
@@ -107,6 +123,26 @@
   }
   .top {
     gap: 0;
+  }
+  .chips {
+    flex: 1 1 0;
+    min-width: 0;
+    display: flex;
+    gap: 10px;
+    overflow-x: auto;
+    touch-action: pan-x;
+    overscroll-behavior-x: contain;
+    margin-left: 12px;
+    padding: 4px 0;
+    mask-image: linear-gradient(to right, #000 calc(100% - 40px), transparent);
+    -webkit-mask-image: linear-gradient(to right, #000 calc(100% - 40px), transparent);
+  }
+  .chips button {
+    flex: none;
+    height: 48px;
+    padding: 0 18px;
+    font-size: 15px;
+    white-space: nowrap;
   }
   .clock {
     flex: none;

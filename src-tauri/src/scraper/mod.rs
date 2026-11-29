@@ -17,6 +17,11 @@ pub struct FeedScrape {
     pub videos: Vec<Video>,
     #[serde(default)]
     pub logged_in: bool,
+    #[serde(default)]
+    pub chips: Vec<String>,
+    /// Chip job only: the topic is no longer on Home.
+    #[serde(default)]
+    pub missing: bool,
 }
 
 pub async fn fetch_feed(
@@ -32,6 +37,20 @@ pub async fn fetch_feed(
             Some(source.url()),
             json!({ "kind": "feed", "maxItems": max_items }),
             Duration::from_secs(150),
+        )
+        .await?;
+    Ok(serde_json::from_value(data)?)
+}
+
+/// Home filtered by one of its topic chips.
+pub async fn chip_feed(app: &AppHandle, jobs: &WebJobs, chip: &str, max_items: i64) -> Result<FeedScrape> {
+    let data = jobs
+        .run(
+            app,
+            Site::YouTube,
+            Some(Site::YouTube.home_url()),
+            json!({ "kind": "chip", "chip": chip, "maxItems": max_items }),
+            Duration::from_secs(120),
         )
         .await?;
     Ok(serde_json::from_value(data)?)

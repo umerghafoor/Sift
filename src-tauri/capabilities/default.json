@@ -24,6 +24,7 @@
     "allow-video-details",
     "allow-search-youtube",
     "allow-set-watch-later",
+    "allow-chip-feed",
     "allow-get-posts",
     "allow-refresh-linkedin",
     "allow-open-post"

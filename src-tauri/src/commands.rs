@@ -48,9 +48,13 @@ pub async fn refresh_feed(
     }
     let fetched = db.upsert_videos(source, &scrape.videos)?;
     db.prune(30)?;
+    if !scrape.chips.is_empty() {
+        db.set_setting("yt_chips", &serde_json::to_string(&scrape.chips)?)?;
+    }
     Ok(RefreshSummary {
         fetched,
         logged_in: scrape.logged_in,
+        chips: scrape.chips,
     })
 }
 
@@ -208,6 +212,44 @@ pub fn get_posts(db: State<'_, Db>) -> Result<Vec<Post>> {
     db.posts(150)
 }
 
+fn as_items(videos: Vec<Video>) -> Vec<FeedItem> {
+    videos
+        .into_iter()
+        .map(|video| FeedItem {
+            video,
+            keep: None,
+            score: None,
+            reason: None,
+            watched_secs: 0.0,
+        })
+        .collect()
+}
+
+/// Home narrowed to one topic chip (shown like search results, not stored as a feed).
+#[tauri::command]
+pub async fn chip_feed(
+    app: AppHandle,
+    db: State<'_, Db>,
+    jobs: State<'_, WebJobs>,
+    chip: String,
+) -> Result<Vec<FeedItem>> {
+    let chip = chip.trim();
+    if chip.is_empty() || chip.len() > 60 {
+        return Err(AppError::msg("invalid topic"));
+    }
+    let max = db.setting_i64("feed_max_items", 60).clamp(10, 150);
+    let mut scrape = scraper::chip_feed(&app, &jobs, chip, max).await?;
+    if !scrape.chips.is_empty() {
+        db.set_setting("yt_chips", &serde_json::to_string(&scrape.chips)?)?;
+    }
+    if scrape.missing {
+        // Topics change on every Home load; search for it instead.
+        scrape = scraper::search(&app, &jobs, chip, 40).await?;
+    }
+    db.save_videos(&scrape.videos)?;
+    Ok(as_items(scrape.videos))
+}
+
 /// Search YouTube. Results are kept in the video table (for watch
 /// progress) but not added to any feed.
 #[tauri::command]
@@ -223,17 +265,7 @@ pub async fn search_youtube(
     }
     let scrape = scraper::search(&app, &jobs, query, 40).await?;
     db.save_videos(&scrape.videos)?;
-    Ok(scrape
-        .videos
-        .into_iter()
-        .map(|video| FeedItem {
-            video,
-            keep: None,
-            score: None,
-            reason: None,
-            watched_secs: 0.0,
-        })
-        .collect())
+    Ok(as_items(scrape.videos))
 }
 
 #[tauri::command]

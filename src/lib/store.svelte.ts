@@ -46,6 +46,9 @@ class AppStore {
   query = $state("");
   /** YouTube search results (shown instead of the feed), or null. */
   results = $state.raw<FeedItem[] | null>(null);
+  /** YouTube Home topic chips, and the one being shown (results hold its videos). */
+  chips = $state.raw<string[]>([]);
+  chip = $state<string | null>(null);
   /** Channel filter (Subscriptions); null = all channels. */
   channel = $state<string | null>(null);
 
@@ -82,6 +85,7 @@ class AppStore {
     if (!q || this.busy || this.source === "linkedin") return;
     try {
       this.busy = "searching";
+      this.chip = null;
       this.results = await api.searchYoutube(q);
       this.channel = null;
       this.syncSeq++;
@@ -96,6 +100,31 @@ class AppStore {
   clearSearch() {
     this.query = "";
     this.results = null;
+    this.chip = null;
+  }
+
+  /** Show Home narrowed to one topic (null = everything). */
+  async selectChip(chip: string | null) {
+    if (this.busy) return;
+    if (!chip) {
+      this.chip = null;
+      this.results = null;
+      this.syncSeq++;
+      return;
+    }
+    const prev = this.chip;
+    try {
+      this.busy = "searching";
+      this.chip = chip;
+      this.query = "";
+      this.results = await api.chipFeed(chip);
+      this.syncSeq++;
+    } catch (e) {
+      this.chip = prev;
+      this.notify(String(e), true);
+    } finally {
+      this.busy = "";
+    }
   }
   gptEnabled = $state(true);
   queue = $state.raw<FeedItem[]>([]);
@@ -112,6 +141,9 @@ class AppStore {
       const settings = await api.getSettings();
       this.gptEnabled = settings.gpt_enabled !== "0";
       this.linkedinEnabled = settings.linkedin_enabled === "1";
+      try {
+        this.chips = JSON.parse(settings.yt_chips || "[]");
+      } catch {}
     } catch {}
     await this.load();
   }
@@ -169,6 +201,7 @@ class AppStore {
   async sync() {
     if (this.busy) return;
     this.results = null;
+    this.chip = null;
     const before = this.seenIds();
     const finish = () => {
       this.syncSeq++;
@@ -189,6 +222,7 @@ class AppStore {
       const linkedin =
         this.source === "home" && this.linkedinEnabled ? api.refreshLinkedIn().catch((e) => e) : null;
       const refreshed = await api.refreshFeed(this.source);
+      if (refreshed.chips?.length) this.chips = refreshed.chips;
       if (!refreshed.loggedIn) this.notify("Not logged in to YouTube: this is a generic feed. See Accounts.", true);
       await this.load();
       if (this.source === "home" && refreshed.loggedIn) {
@@ -238,6 +272,7 @@ class AppStore {
     this.source = source;
     this.channel = null;
     this.results = null;
+    this.chip = null;
     this.items = [];
     await this.load();
     if (this.stats.total === 0) void this.sync();

@@ -17,6 +17,7 @@ const COMMANDS: &[&str] = &[
     "video_details",
     "search_youtube",
     "set_watch_later",
+    "chip_feed",
     "get_posts",
     "refresh_linkedin",
     "open_post",

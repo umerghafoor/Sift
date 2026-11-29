@@ -91,6 +91,43 @@
     for (const k in node) walk(node[k]);
   };
 
+  // Topic chips on Home ("All", "Podcasts", ...).
+  const CHIP_EL = "yt-chip-cloud-chip-renderer, chip-view-model, chip-shape";
+  const chipEls = () => [...document.querySelectorAll(CHIP_EL)].filter((el) => !el.parentElement.closest(CHIP_EL));
+  const collectChips = () => {
+    const names = [];
+    const seen = (t) => t && t.length < 40 && !names.includes(t) && names.push(t);
+    const find = (node) => {
+      if (!node || typeof node !== "object") return;
+      if (Array.isArray(node)) return node.forEach(find);
+      if (node.chipCloudChipRenderer) return seen(text(node.chipCloudChipRenderer.text).trim());
+      if (node.chipViewModel) return seen(text(node.chipViewModel.text).trim());
+      for (const k in node) find(node[k]);
+    };
+    find(window.ytInitialData);
+    if (!names.length) for (const el of chipEls()) seen((el.innerText || "").trim());
+    return names.filter((n) => n.toLowerCase() !== "all");
+  };
+
+  // Scroll to load more, collecting what the page fetches.
+  const gather = async (jobId, max) => {
+    let stagnant = 0;
+    let last = -1;
+    for (let i = 0; i < 40 && videos.size < max && stagnant < 4; i++) {
+      window.scrollTo(0, document.documentElement.scrollHeight);
+      await sleep(1300);
+      if (videos.size === last) stagnant++;
+      else {
+        stagnant = 0;
+        last = videos.size;
+      }
+      progress(jobId, `collected ${videos.size} videos`);
+    }
+    if (videos.size === 0) domFallback();
+    window.scrollTo(0, 0);
+    return [...videos.values()].slice(0, max);
+  };
+
   const domFallback = () => {
     for (const a of document.querySelectorAll('a[href*="/watch?v="]')) {
       const id = new URL(a.href, location.origin).searchParams.get("v");
@@ -290,26 +327,35 @@
 
       const max = p.maxItems || 60;
       for (let i = 0; i < 50 && !window.ytInitialData; i++) await sleep(200);
-      videos.clear();
-      walk(window.ytInitialData);
 
-      let stagnant = 0;
-      let last = -1;
-      for (let i = 0; i < 40 && videos.size < max && stagnant < 4; i++) {
-        window.scrollTo(0, document.documentElement.scrollHeight);
-        await sleep(1300);
-        if (videos.size === last) stagnant++;
-        else {
-          stagnant = 0;
-          last = videos.size;
-        }
-        progress(jobId, `collected ${videos.size} videos`);
+      if (p.kind === "chip") {
+        // Home filtered by one topic chip: click it like a person would.
+        const want = String(p.chip).trim().toLowerCase();
+        // Innermost element whose text is exactly the chip name, near the top of the page.
+        const findChip = () => {
+          const hits = [...document.querySelectorAll("ytd-feed-filter-chip-bar-renderer *, #chips *, chip-bar-view-model *, [role=tab]")].filter(
+            (el) => (el.textContent || "").trim().toLowerCase() === want && el.getBoundingClientRect().top < 400
+          );
+          const inner = hits.filter((h) => !hits.some((o) => o !== h && h.contains(o)));
+          const el = inner[0];
+          return el ? el.closest("button, [role=tab], a, yt-chip-cloud-chip-renderer, chip-view-model") || el : null;
+        };
+        const el = await waitFor(findChip, 10000);
+        // YouTube reshuffles its topics on every load; say so and let Rust fall back to search.
+        if (!el) return report(jobId, true, { videos: [], loggedIn: loggedIn(), chips: collectChips(), missing: true });
+        window.scrollTo(0, 0);
+        videos.clear();
+        el.click();
+        await sleep(2500);
+        const list = await gather(jobId, max);
+        return report(jobId, true, { videos: list, loggedIn: loggedIn(), chips: collectChips() });
       }
 
-      if (videos.size === 0) domFallback();
-      const list = [...videos.values()].slice(0, max);
-      window.scrollTo(0, 0);
-      report(jobId, true, { videos: list, loggedIn: loggedIn() });
+      videos.clear();
+      walk(window.ytInitialData);
+      const chips = location.pathname === "/" ? collectChips() : [];
+      const list = await gather(jobId, max);
+      report(jobId, true, { videos: list, loggedIn: loggedIn(), chips });
     } catch (e) {
       report(jobId, false, String((e && e.message) || e));
     }

@@ -34,9 +34,9 @@ fn selftest(app: tauri::AppHandle, mode: String) {
                 match scraper::fetch_feed(&app, &jobs, source, 80).await {
                     Ok(feed) => {
                         log::info!(
-                            "selftest: {} videos, logged_in={}",
+                            "selftest: {} videos, logged_in={} chips={:?}",
                             feed.videos.len(),
-                            feed.logged_in
+                            feed.logged_in, feed.chips
                         );
                         for v in feed.videos.iter().take(5) {
                             log::info!(
@@ -97,6 +97,15 @@ fn selftest(app: tauri::AppHandle, mode: String) {
                 Err(e) => log::error!("selftest linkedin failed: {e}"),
             },
             // wl:<id>: add to Watch later, then remove again (round trip test).
+            "chip" => match scraper::chip_feed(&app, &jobs, arg, 30).await {
+                Ok(s) => log::info!(
+                    "selftest: chip {arg}: {} videos, first={:?}, chips={:?}",
+                    s.videos.len(),
+                    s.videos.first().map(|v| v.title.clone()),
+                    s.chips
+                ),
+                Err(e) => log::error!("selftest chip failed: {e}"),
+            },
             "wl" => {
                 let add = scraper::watch_later(&app, &jobs, arg, true).await;
                 log::info!("selftest: watch later add {arg}: {add:?}");
@@ -161,6 +170,7 @@ pub fn run() {
             commands::video_details,
             commands::search_youtube,
             commands::set_watch_later,
+            commands::chip_feed,
             commands::get_posts,
             commands::refresh_linkedin,
             commands::open_post,
