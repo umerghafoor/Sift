@@ -5,7 +5,7 @@
   import PostCard from "./PostCard.svelte";
   import TopBar from "./TopBar.svelte";
   import { clock } from "../lib/clock.svelte";
-  import { pop } from "../lib/sound";
+  import { pop, scratch } from "../lib/sound";
   import VideoCard from "./VideoCard.svelte";
 
   const TRIGGER = 60;
@@ -361,6 +361,7 @@
     prevTop = top;
     const dt = now - lastTime;
     if (dt > 0 && dt < 100) velocity = (top - lastTop) / dt;
+    if (top !== lastTop) scratch(Math.abs(velocity));
     lastTop = top;
     lastTime = now;
     if (touching || Math.abs(velocity) < 0.6) return;
