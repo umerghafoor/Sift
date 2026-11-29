@@ -119,8 +119,9 @@
     padding: 0 4px 4px;
   }
   .title {
+    font-size: 15px;
     font-weight: 600;
-    line-height: 1.25;
+    line-height: 1.3;
     display: -webkit-box;
     -webkit-line-clamp: 2;
     line-clamp: 2;
@@ -129,12 +130,12 @@
   }
   .sub {
     color: var(--muted);
-    font-size: 15px;
-    margin-top: 3px;
+    font-size: 13px;
+    margin-top: 2px;
   }
   .reason {
     color: var(--good);
-    font-size: 14px;
+    font-size: 12px;
     margin-top: 4px;
     opacity: 0.85;
   }
