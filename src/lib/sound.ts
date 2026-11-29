@@ -38,6 +38,17 @@ function audio(): AudioContext | null {
   }
 }
 
+// Browsers keep audio suspended until the user interacts: wake it on the
+// first touch / click / key so the very first scroll can already be heard.
+function unlock() {
+  if (!enabled) return;
+  const a = audio();
+  if (a && a.state === "running") {
+    for (const ev of ["pointerdown", "touchend", "keydown"]) document.removeEventListener(ev, unlock, true);
+  }
+}
+for (const ev of ["pointerdown", "touchend", "keydown"]) document.addEventListener(ev, unlock, true);
+
 function vibrate(ms: number) {
   try {
     navigator.vibrate?.(ms);
@@ -95,14 +106,15 @@ let scratchIdle: ReturnType<typeof setTimeout> | undefined;
 let scratchStop: ReturnType<typeof setTimeout> | undefined;
 
 function grainBuffer(a: AudioContext): AudioBuffer {
-  const len = Math.floor(a.sampleRate * 1.5);
+  const len = Math.floor(a.sampleRate * 3);
   const buf = a.createBuffer(1, len, a.sampleRate);
   const d = buf.getChannelData(0);
   let env = 0;
   for (let i = 0; i < len; i++) {
     // Short random bursts (graphite catching paper fibres) over a soft bed.
-    if (Math.random() < 0.0009) env = 0.6 + Math.random() * 0.4;
-    env *= 0.9965;
+    // Slow strokes: few bursts, each lasting ~60ms.
+    if (Math.random() < 0.00035) env = 0.6 + Math.random() * 0.4;
+    env *= 0.99965;
     const grain = 0.25 + env;
     d[i] = (Math.random() * 2 - 1) * grain;
   }
@@ -113,17 +125,21 @@ function startScratch(a: AudioContext) {
   const src = a.createBufferSource();
   src.buffer = grainBuffer(a);
   src.loop = true;
-  src.playbackRate.value = 0.9 + Math.random() * 0.2;
+  src.playbackRate.value = 0.55;
   const hp = a.createBiquadFilter();
   hp.type = "highpass";
-  hp.frequency.value = 1800;
+  hp.frequency.value = 900;
   const bp = a.createBiquadFilter();
   bp.type = "bandpass";
-  bp.frequency.value = 3800;
-  bp.Q.value = 0.9;
+  bp.frequency.value = 3200;
+  bp.Q.value = 0.6;
   const g = a.createGain();
   g.gain.value = 0;
-  src.connect(hp).connect(bp).connect(g).connect(a.destination);
+  // Band-passed noise is quiet: boost it, with a compressor so grain bursts never clip.
+  const comp = a.createDynamicsCompressor();
+  comp.threshold.value = -12;
+  comp.ratio.value = 6;
+  src.connect(hp).connect(bp).connect(g).connect(comp).connect(a.destination);
   src.start();
   scratchSrc = src;
   scratchGain = g;
@@ -138,13 +154,13 @@ export function scratch(speed: number) {
   if (!scratchSrc) startScratch(a);
   const s = Math.min(1, speed / 3);
   const t = a.currentTime;
-  scratchGain!.gain.setTargetAtTime(0.012 + 0.07 * s, t, 0.02);
-  scratchFilter!.frequency.setTargetAtTime(3000 + 2600 * s, t, 0.05);
-  scratchSrc!.playbackRate.setTargetAtTime(0.85 + 0.5 * s, t, 0.05);
+  scratchGain!.gain.setTargetAtTime(0.9 + 1.6 * s, t, 0.02);
+  scratchFilter!.frequency.setTargetAtTime(2200 + 1400 * s, t, 0.08);
+  scratchSrc!.playbackRate.setTargetAtTime(0.45 + 0.3 * s, t, 0.08);
   clearTimeout(scratchIdle);
   clearTimeout(scratchStop);
   // Lift the pencil when scrolling pauses; free the nodes a bit later.
-  scratchIdle = setTimeout(() => scratchGain?.gain.setTargetAtTime(0, a.currentTime, 0.04), 70);
+  scratchIdle = setTimeout(() => scratchGain?.gain.setTargetAtTime(0, a.currentTime, 0.08), 90);
   scratchStop = setTimeout(() => {
     try {
       scratchSrc?.stop();
