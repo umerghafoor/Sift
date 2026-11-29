@@ -35,8 +35,31 @@
   // Column edges, used to place static rounded "corner caps" at the viewport
   // edges so cut-off cards look rounded without any per-frame repaint.
   let cols = $state<{ left: number; width: number }[]>([]);
-  const CAP = 30;
-  let resizing = $state(false); // matches --radius on thumbnails
+  const CAP = 30; // matches --radius on thumbnails
+  let resizing = $state(false);
+  let wrapW = $state(0);
+  let wrapH = $state(0);
+
+  // Transparency mask with rounded notches at each column's top and bottom
+  // corners, so cards cut off by the viewport edge look rounded on any
+  // background (gradient, blobs). Static: it never changes while scrolling.
+  const mask = $derived.by(() => {
+    if (resizing || !cols.length || !wrapW || !wrapH) return "none";
+    const R = CAP;
+    const W = wrapW;
+    const H = wrapH;
+    let d = `M0 0H${W}V${H}H0Z`;
+    for (const { left: L, width: w } of cols) {
+      const r = L + w;
+      d +=
+        `M${L} 0H${L + R}A${R} ${R} 0 0 0 ${L} ${R}Z` +
+        `M${r} 0V${R}A${R} ${R} 0 0 0 ${r - R} 0Z` +
+        `M${L} ${H}V${H - R}A${R} ${R} 0 0 0 ${L + R} ${H}Z` +
+        `M${r} ${H}H${r - R}A${R} ${R} 0 0 0 ${r} ${H - R}Z`;
+    }
+    const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${W}" height="${H}"><path fill="#fff" fill-rule="evenodd" d="${d}"/></svg>`;
+    return `url("data:image/svg+xml,${encodeURIComponent(svg)}")`;
+  });
   let fingerY: number | null = null;
   let prevTop = 0;
   let frame = 0;
@@ -106,6 +129,8 @@
     const measure = () => {
       viewTop = scroller.getBoundingClientRect().top;
       viewH = scroller.clientHeight || 1;
+      wrapW = scroller.offsetWidth;
+      wrapH = scroller.offsetHeight;
     };
     measure();
     // Rebuild rows once the resize settles, not on every animation frame.
@@ -212,7 +237,7 @@
   });
 </script>
 
-<div class="wrap">
+<div class="wrap" style="mask-image: {mask}; -webkit-mask-image: {mask}">
   {#if pull > 4 || busy}
     <div
       class="indicator"
@@ -226,13 +251,6 @@
       <Icon name="sync" size={30} />
     </div>
   {/if}
-
-  {#each cols as c, i (i)}
-    <span class:hidden={resizing} class="cap tl" style="left: {c.left}px"></span>
-    <span class:hidden={resizing} class="cap tr" style="left: {c.left + c.width - CAP}px"></span>
-    <span class:hidden={resizing} class="cap bl" style="left: {c.left}px"></span>
-    <span class:hidden={resizing} class="cap br" style="left: {c.left + c.width - CAP}px"></span>
-  {/each}
 
   <section
     class="feed"
@@ -282,6 +300,8 @@
     overflow: hidden;
     border-radius: var(--radius);
     corner-shape: squircle;
+    mask-size: 100% 100%;
+    mask-repeat: no-repeat;
   }
   .feed {
     height: 100%;
@@ -296,53 +316,6 @@
   /* Own GPU layer per card: lazy-pull moves are compositor-only. */
   .grid > :global(*) {
     will-change: translate;
-  }
-  /* Corner caps: a squircle hole (same shape as the thumbnail corners) in a
-     bg-colored square, on its own GPU layer above the cards. */
-  .cap {
-    position: absolute;
-    z-index: 4;
-    width: 30px;
-    height: 30px;
-    overflow: hidden;
-    pointer-events: none;
-    transform: translateZ(0);
-  }
-  .cap.hidden {
-    visibility: hidden;
-  }
-  .cap::before {
-    content: "";
-    position: absolute;
-    width: 60px;
-    height: 60px;
-    border-radius: var(--radius);
-    corner-shape: squircle;
-    box-shadow: 0 0 0 40px var(--bg);
-  }
-  .tl,
-  .tr {
-    top: 0;
-  }
-  .bl,
-  .br {
-    bottom: 0;
-  }
-  .tl::before {
-    left: 0;
-    top: 0;
-  }
-  .tr::before {
-    right: 0;
-    top: 0;
-  }
-  .bl::before {
-    left: 0;
-    bottom: 0;
-  }
-  .br::before {
-    right: 0;
-    bottom: 0;
   }
   .content.springing {
     /* Smooth glide back, no overshoot. */
