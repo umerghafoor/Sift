@@ -144,7 +144,6 @@
   }
   .chip.on {
     background: var(--accent);
-    border-color: var(--accent);
     color: #fff;
     font-weight: 600;
   }
@@ -184,7 +183,6 @@
     justify-content: space-between;
     align-items: center;
     background: var(--surface);
-    border: 1px solid var(--border);
     border-radius: var(--radius);
     padding: 8px 8px 8px 20px;
   }

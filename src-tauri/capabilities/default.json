@@ -5,6 +5,7 @@
   "windows": ["main"],
   "permissions": [
     "core:default",
+    "core:window:allow-set-fullscreen",
     "allow-get-feed",
     "allow-refresh-feed",
     "allow-run-filter",

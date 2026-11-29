@@ -100,7 +100,6 @@
   }
   .card {
     background: var(--surface);
-    border: 1px solid var(--border);
     border-radius: var(--radius);
     padding: 20px;
     margin-bottom: 16px;
@@ -126,10 +125,11 @@
   }
   .badge.ok {
     background: var(--good);
-    color: #04210f;
+    color: #fff;
   }
   .badge.bad {
-    background: var(--accent);
+    background: var(--danger);
+    color: #fff;
   }
   .detail {
     color: var(--warn);

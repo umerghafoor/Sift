@@ -90,7 +90,6 @@
     height: calc(var(--h) / 3);
     border-radius: 999px;
     background: var(--surface-2);
-    border: 1px solid var(--border);
     overflow: hidden;
   }
   .fill {
@@ -104,8 +103,7 @@
     height: calc(var(--h) * 0.62);
     transform: translate(-50%, -50%);
     border-radius: 50%;
-    background: #fff;
-    box-shadow: 0 2px 10px #0009;
+    background: var(--accent);
     transition: width 0.1s, height 0.1s;
     pointer-events: none;
   }

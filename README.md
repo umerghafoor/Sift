@@ -40,6 +40,11 @@ $env:CARGO_BUILD_JOBS = "1"
 | Drag sideways | Seek |
 | Drag up / down | Volume |
 | **Skip ad** button | Lets taps reach the YouTube player for 12 seconds |
+| **Fullscreen** button / F / F11 | Video fills the screen; controls auto-hide, tap to show |
+| Esc | Leave fullscreen |
+| Space, ←/→, ↑/↓, M | Play/pause, seek 10 seconds, volume, mute |
+
+YouTube and ChatGPT run in hidden background windows. A window is only shown when you log in from **Connections**.
 
 ## Layout
 

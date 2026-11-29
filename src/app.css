@@ -1,17 +1,19 @@
 :root {
-  --bg: #0b0b10;
-  --surface: #16161e;
-  --surface-2: #20202b;
-  --border: #2c2c3a;
-  --text: #f1f1f5;
-  --muted: #9a9ab0;
-  --accent: #ff4d4d;
-  --accent-2: #ff7a59;
-  --good: #3ddc84;
-  --warn: #ffb02e;
+  --bg: #f3f7fd;
+  --surface: #ffffff;
+  --surface-2: #e8f0fc;
+  --border: #d3e0f3;
+  --text: #0e1a2e;
+  --muted: #5a6b85;
+  --accent: #1a6cf0;
+  --accent-2: #4a92ff;
+  --accent-soft: #e1ecff;
+  --good: #0f8f59;
+  --warn: #b5650a;
+  --danger: #d6343f;
   --radius: 18px;
   --tap: 56px;
-  color-scheme: dark;
+  color-scheme: light;
 }
 
 * {
@@ -43,7 +45,7 @@ button {
   min-height: var(--tap);
   min-width: var(--tap);
   padding: 0 24px;
-  border: 1px solid var(--border);
+  border: none;
   border-radius: var(--radius);
   background: var(--surface-2);
   cursor: pointer;
@@ -63,7 +65,6 @@ button:disabled {
 
 button.primary {
   background: var(--accent);
-  border-color: var(--accent);
   color: #fff;
   font-weight: 600;
 }
@@ -73,7 +74,7 @@ button.primary:active:not(:disabled) {
 }
 
 button.danger {
-  color: var(--accent);
+  color: var(--danger);
 }
 
 input,
@@ -81,7 +82,7 @@ textarea {
   font: inherit;
   color: var(--text);
   background: var(--surface);
-  border: 1px solid var(--border);
+  border: none;
   border-radius: 14px;
   padding: 14px 16px;
   width: 100%;
@@ -92,7 +93,6 @@ textarea {
 input:focus,
 textarea:focus {
   outline: 2px solid var(--accent);
-  border-color: transparent;
 }
 
 h1,

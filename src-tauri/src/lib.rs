@@ -20,7 +20,7 @@ fn selftest(app: tauri::AppHandle, mode: String) {
     tauri::async_runtime::spawn(async move {
         let jobs = app.state::<WebJobs>();
         match mode.as_str() {
-            "feed" => match scraper::fetch_feed(&app, &jobs, 40).await {
+            "feed" => match scraper::fetch_feed(&app, &jobs, 80).await {
                 Ok(feed) => {
                     log::info!("selftest: {} videos, logged_in={}", feed.videos.len(), feed.logged_in);
                     for v in feed.videos.iter().take(5) {

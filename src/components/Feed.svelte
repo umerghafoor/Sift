@@ -83,7 +83,6 @@
   }
   .seg {
     display: flex;
-    border: 1px solid var(--border);
     border-radius: var(--radius);
     overflow: hidden;
   }
@@ -91,6 +90,7 @@
     border: none;
     border-radius: 0;
     background: var(--surface);
+    color: var(--muted);
   }
   .seg button.on {
     background: var(--accent);

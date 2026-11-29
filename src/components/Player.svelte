@@ -1,6 +1,7 @@
 <script lang="ts">
   import { onDestroy, onMount, untrack } from "svelte";
   import { saveProgress } from "../lib/api";
+  import { fullscreen } from "../lib/fullscreen.svelte";
   import { formatTime, loadYouTubeApi, PlayerState } from "../lib/ytapi";
   import type { FeedItem } from "../lib/types";
   import BigSlider from "./BigSlider.svelte";
@@ -51,10 +52,13 @@
   let muted = $state(false);
   let error = $state("");
   let hud = $state("");
-  let fullscreen = $state(false);
+  let immersive = $state(false);
+  let chromeVisible = $state(true);
   let passThrough = $state(false);
 
   let hudTimer: ReturnType<typeof setTimeout> | undefined;
+  let chromeTimer: ReturnType<typeof setTimeout> | undefined;
+  let tapRevealsOnly = false;
   let tapTimer: ReturnType<typeof setTimeout> | undefined;
   let passTimer: ReturnType<typeof setTimeout> | undefined;
   let ticker: ReturnType<typeof setInterval> | undefined;
@@ -134,10 +138,58 @@
     passTimer = setTimeout(() => (passThrough = false), 12000);
   }
 
-  function toggleFullscreen() {
-    if (document.fullscreenElement) void document.exitFullscreen();
-    else void stage.requestFullscreen();
+  function showChrome() {
+    chromeVisible = true;
+    clearTimeout(chromeTimer);
+    if (immersive && playing) chromeTimer = setTimeout(() => (chromeVisible = false), 3000);
   }
+
+  async function setImmersive(on: boolean) {
+    if (on === immersive) return;
+    immersive = on;
+    showChrome();
+    try {
+      await fullscreen.set(on);
+    } catch {}
+  }
+
+  function rootPointerDown() {
+    tapRevealsOnly = immersive && !chromeVisible;
+    showChrome();
+  }
+
+  function onKey(e: KeyboardEvent) {
+    if ((e.target as HTMLElement)?.tagName === "INPUT") return;
+    const keys: Record<string, () => void> = {
+      F11: () => setImmersive(!immersive),
+      f: () => setImmersive(!immersive),
+      Escape: () => (immersive ? setImmersive(false) : onclose()),
+      " ": toggle,
+      k: toggle,
+      ArrowLeft: () => seekBy(-10),
+      ArrowRight: () => seekBy(10),
+      ArrowUp: () => {
+        setVolume(volume + 5);
+        flash(`Volume ${volume}`);
+      },
+      ArrowDown: () => {
+        setVolume(volume - 5);
+        flash(`Volume ${volume}`);
+      },
+      m: toggleMute,
+    };
+    const action = keys[e.key];
+    if (!action) return;
+    e.preventDefault();
+    action();
+    showChrome();
+  }
+
+  $effect(() => {
+    void playing;
+    void immersive;
+    untrack(showChrome);
+  });
 
   function onStateChange(e: { data: number }) {
     playing = e.data === PlayerState.PLAYING || e.data === PlayerState.BUFFERING;
@@ -205,9 +257,10 @@
         seekBy(e.clientX < r.left + r.width / 2 ? -10 : 10);
       } else {
         lastTap = now;
+        const revealOnly = tapRevealsOnly;
         tapTimer = setTimeout(() => {
           lastTap = 0;
-          toggle();
+          if (!revealOnly) toggle();
         }, 300);
       }
     }
@@ -228,12 +281,7 @@
     });
   });
 
-  function onFullscreenChange() {
-    fullscreen = document.fullscreenElement === stage;
-  }
-
   onMount(() => {
-    document.addEventListener("fullscreenchange", onFullscreenChange);
     ticker = setInterval(tick, 250);
     loadYouTubeApi()
       .then(() => {
@@ -277,17 +325,26 @@
     clearTimeout(hudTimer);
     clearTimeout(tapTimer);
     clearTimeout(passTimer);
-    document.removeEventListener("fullscreenchange", onFullscreenChange);
-    if (document.fullscreenElement) void document.exitFullscreen();
+    clearTimeout(chromeTimer);
+    if (immersive) void fullscreen.set(false).catch(() => {});
     try {
       player?.destroy();
     } catch {}
   });
 </script>
 
-<div class="player">
+<svelte:window onkeydown={onKey} />
+
+<div
+  class="player"
+  class:immersive
+  class:chrome-hidden={immersive && !chromeVisible}
+  role="presentation"
+  onpointerdowncapture={rootPointerDown}
+  onpointermove={(e) => e.pointerType === "mouse" && showChrome()}
+>
   <div class="topbar">
-    <button onclick={onclose} aria-label="Back to feed">&larr; Back</button>
+    <button onclick={() => (immersive ? setImmersive(false) : onclose())} aria-label="Back">&larr; Back</button>
     <div class="titles">
       <div class="t">{item.title}</div>
       <div class="c">{item.channel}</div>
@@ -308,7 +365,6 @@
     {#if hud}<div class="hud">{hud}</div>{/if}
     {#if error}<div class="notice">{error}</div>{/if}
     {#if !ready && !error}<div class="notice soft">Loading player...</div>{/if}
-    {#if fullscreen}<button class="exit-fs" onclick={toggleFullscreen}>Exit fullscreen</button>{/if}
   </div>
 
   <div class="controls">
@@ -358,11 +414,20 @@
       <BigSlider label="Volume" value={muted ? 0 : volume / 100} oninput={(f) => setVolume(f * 100)} />
       <span class="time vol">{muted ? 0 : volume}</span>
       <button class="icon wide" onclick={allowAdInteraction}>Skip ad</button>
-      <button class="icon wide" onclick={toggleFullscreen}>Fullscreen</button>
+      <button class="icon wide fs" onclick={() => setImmersive(!immersive)}>
+        <svg viewBox="0 0 24 24">
+          {#if immersive}
+            <path d="M5 16h3v3h2v-5H5v2zm3-8H5v2h5V5H8v3zm6 11h2v-3h3v-2h-5v5zm2-11V5h-2v5h5V8h-3z" />
+          {:else}
+            <path d="M7 14H5v5h5v-2H7v-3zm-2-4h2V7h3V5H5v5zm12 7h-3v2h5v-5h-2v3zM14 5v2h3v3h2V5h-5z" />
+          {/if}
+        </svg>
+        {immersive ? "Exit" : "Fullscreen"}
+      </button>
     </div>
   </div>
 
-  {#if upNext.length}
+  {#if upNext.length && !immersive}
     <div class="upnext">
       <h3>Up next</h3>
       <div class="strip">
@@ -413,12 +478,6 @@
     overflow: hidden;
     flex: none;
   }
-  .stage:fullscreen {
-    width: 100vw;
-    height: 100vh;
-    border-radius: 0;
-    aspect-ratio: auto;
-  }
   .yt,
   .yt :global(iframe) {
     position: absolute;
@@ -441,6 +500,7 @@
     top: 50%;
     transform: translate(-50%, -50%);
     background: #000b;
+    color: #fff;
     padding: 14px 26px;
     border-radius: 16px;
     font-size: 26px;
@@ -453,7 +513,8 @@
     left: 50%;
     bottom: 18px;
     transform: translateX(-50%);
-    background: var(--accent);
+    background: var(--danger);
+    color: #fff;
     padding: 10px 20px;
     border-radius: 14px;
     font-weight: 600;
@@ -463,12 +524,6 @@
   .notice.soft {
     background: #000a;
     font-weight: 400;
-  }
-  .exit-fs {
-    position: absolute;
-    top: 16px;
-    right: 16px;
-    background: #000b;
   }
   .controls {
     width: min(100%, 1000px);
@@ -533,6 +588,77 @@
     font-size: 15px;
     padding: 0 16px;
     flex: none;
+  }
+  .icon.fs {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+  .icon.fs svg {
+    width: 26px;
+    height: 26px;
+  }
+
+  /* Fullscreen: video fills the screen, controls float over it. */
+  .player.immersive {
+    overflow: hidden;
+    padding: 0;
+    background: #000;
+  }
+  .immersive .stage {
+    position: fixed;
+    inset: 0;
+    width: 100vw;
+    height: 100vh;
+    min-width: 0;
+    aspect-ratio: auto;
+    border-radius: 0;
+    z-index: 20;
+  }
+  .immersive .topbar,
+  .immersive .controls {
+    position: fixed;
+    left: 0;
+    right: 0;
+    width: 100%;
+    z-index: 21;
+    color: #fff;
+    transition: opacity 0.25s;
+    --surface: rgba(255, 255, 255, 0.14);
+    --surface-2: rgba(255, 255, 255, 0.28);
+    --border: transparent;
+    --muted: rgba(255, 255, 255, 0.85);
+    --text: #fff;
+  }
+  .immersive .topbar {
+    top: 0;
+    padding: 18px 28px 50px;
+    background: linear-gradient(rgba(0, 0, 0, 0.75), transparent);
+  }
+  .immersive .controls {
+    bottom: 0;
+    padding: 60px 32px 22px;
+    background: linear-gradient(transparent, rgba(0, 0, 0, 0.85));
+    align-items: center;
+  }
+  .immersive .controls > .row {
+    width: min(100%, 1200px);
+  }
+  .immersive .topbar button,
+  .immersive .controls button:not(.primary) {
+    background: var(--surface);
+    color: #fff;
+  }
+  .immersive .c {
+    color: var(--muted);
+  }
+  .chrome-hidden .topbar,
+  .chrome-hidden .controls {
+    opacity: 0;
+    pointer-events: none;
+  }
+  .chrome-hidden .stage {
+    cursor: none;
   }
   .upnext {
     width: min(100%, 1000px);

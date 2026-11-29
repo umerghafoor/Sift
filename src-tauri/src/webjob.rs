@@ -15,7 +15,7 @@ use std::{
 
 use serde_json::{json, Value};
 use tauri::{
-    webview::PageLoadEvent, AppHandle, Emitter, Manager, PhysicalPosition, Position, State, WebviewUrl,
+    webview::PageLoadEvent, AppHandle, Emitter, Manager, State, WebviewUrl,
     WebviewWindow, WebviewWindowBuilder, WindowEvent,
 };
 use tokio::sync::{oneshot, watch};
@@ -27,7 +27,6 @@ pub const BROWSER_ARGS: &str = "--disable-features=msWebOOUI,msPdfOOUI,msSmartSc
      --disable-renderer-backgrounding --disable-background-timer-throttling \
      --autoplay-policy=no-user-gesture-required";
 
-const OFFSCREEN: i32 = -20_000;
 const PAGE_LOAD_TIMEOUT: Duration = Duration::from_secs(60);
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -183,27 +182,19 @@ fn create_window(app: &AppHandle, site: Site, visible: bool) -> Result<WebviewWi
             }
         });
     if !visible {
-        builder = builder
-            .position(OFFSCREEN as f64, OFFSCREEN as f64)
-            .skip_taskbar(true)
-            .focused(false);
+        builder = builder.visible(false).skip_taskbar(true).focused(false);
     }
     let win = builder.build()?;
 
-    // Closing the login window only parks it offscreen, keeping the session alive.
-    let parked = win.clone();
+    // Closing the login window only hides it, keeping the session alive.
+    let hidden = win.clone();
     win.on_window_event(move |event| {
         if let WindowEvent::CloseRequested { api, .. } = event {
             api.prevent_close();
-            park(&parked);
+            let _ = hidden.hide();
         }
     });
     Ok(win)
-}
-
-fn park(win: &WebviewWindow) {
-    let _ = win.set_skip_taskbar(true);
-    let _ = win.set_position(Position::Physical(PhysicalPosition::new(OFFSCREEN, OFFSCREEN)));
 }
 
 pub fn show_site(app: &AppHandle, site: Site) -> Result<()> {
@@ -220,7 +211,8 @@ pub fn show_site(app: &AppHandle, site: Site) -> Result<()> {
 
 pub fn hide_site(app: &AppHandle, site: Site) -> Result<()> {
     if let Some(win) = app.get_webview_window(site.label()) {
-        park(&win);
+        win.hide()?;
+        win.set_skip_taskbar(true)?;
     }
     Ok(())
 }

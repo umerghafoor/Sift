@@ -60,7 +60,7 @@
     aspect-ratio: 16 / 9;
     border-radius: var(--radius);
     overflow: hidden;
-    background: var(--surface);
+    background: var(--surface-2);
   }
   img {
     width: 100%;
@@ -83,7 +83,7 @@
     left: 8px;
     top: 8px;
     background: var(--good);
-    color: #04210f;
+    color: #fff;
     font-weight: 700;
     font-size: 14px;
     padding: 2px 9px;
