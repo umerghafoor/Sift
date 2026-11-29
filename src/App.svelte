@@ -32,22 +32,29 @@
     } catch {}
   }
 
-  function barDown(e: PointerEvent) {
+  // Sideways swipes anywhere outside the player resize the bar.
+  // (The player uses horizontal swipes for seeking.)
+  function swipeDown(e: PointerEvent) {
+    if (store.view === "player" || (e.target as Element | null)?.closest?.('[role="slider"]')) {
+      swipeX = NaN;
+      return;
+    }
     swipeX = e.clientX;
     swipeY = e.clientY;
     swiped = false;
   }
 
-  function barUp(e: PointerEvent) {
+  function swipeUp(e: PointerEvent) {
+    if (Number.isNaN(swipeX)) return;
     const dx = e.clientX - swipeX;
     const dy = e.clientY - swipeY;
-    if (Math.abs(dx) > 40 && Math.abs(dx) > Math.abs(dy) * 1.5) {
+    if (Math.abs(dx) > 50 && Math.abs(dx) > Math.abs(dy) * 1.5) {
       swiped = true;
       setBigBar(dx < 0);
     }
   }
 
-  function barClick(e: MouseEvent) {
+  function swipeClick(e: MouseEvent) {
     if (!swiped) return;
     swiped = false;
     e.stopPropagation();
@@ -74,7 +81,13 @@
 <svelte:window onkeydown={onKey} />
 
 
-<div class="app">
+<div
+  class="app"
+  role="presentation"
+  onpointerdowncapture={swipeDown}
+  onpointerupcapture={swipeUp}
+  onclickcapture={swipeClick}
+>
   <main>
     {#if store.view === "player" && store.current}
       <Player
@@ -96,13 +109,7 @@
 
   {#if store.view !== "player"}
     <Drawer />
-    <aside
-      class="bar"
-      class:big={bigBar}
-      onpointerdowncapture={barDown}
-      onpointerupcapture={barUp}
-      onclickcapture={barClick}
-    >
+    <aside class="bar" class:big={bigBar}>
       <button
         class:on={store.menuOpen}
         onclick={() => (store.menuOpen = !store.menuOpen)}
@@ -179,22 +186,34 @@
     font-weight: 600;
     white-space: nowrap;
   }
+  /* Expanded: big, vertically centered targets; label left, icon tile right. */
   .bar.big {
-    width: 196px;
+    width: 260px;
+    justify-content: center;
+    gap: 16px;
   }
-  /* Expanded: label on the left, icon tile on the right. */
+  .bar.big .fs {
+    margin-top: 0;
+  }
   .bar.big :global(button) {
-    min-height: 64px;
+    flex: none;
+    min-height: 92px;
     flex-direction: row-reverse;
     justify-content: space-between;
-    padding: 0 10px 0 18px;
+    padding: 0 14px 0 24px;
+    border-radius: 20px;
   }
   .bar.big :global(.ic) {
-    width: 42px;
-    height: 42px;
+    width: 54px;
+    height: 54px;
   }
   .bar.big :global(.lbl) {
     display: inline;
+    font-size: 19px;
+  }
+  .bar.big :global(.badge) {
+    top: 8px;
+    right: 8px;
   }
   .toast {
     position: absolute;

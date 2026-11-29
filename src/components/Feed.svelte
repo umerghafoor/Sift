@@ -306,6 +306,7 @@
     height: 100%;
     overflow-y: auto;
     overflow-anchor: none;
+    touch-action: pan-y;
     padding: 0 12px 24px 0;
     overscroll-behavior: none;
   }
