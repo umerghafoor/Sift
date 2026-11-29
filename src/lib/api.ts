@@ -36,6 +36,9 @@ export const openPost = (url: string) => invoke<void>("open_post", { url });
 
 export const searchYoutube = (query: string) => invoke<FeedItem[]>("search_youtube", { query });
 
+export const ytChips = () => invoke<string[]>("yt_chips");
+export const hidePost = (id: string) => invoke<void>("hide_post", { id });
+
 export const chipFeed = (chip: string) => invoke<FeedItem[]>("chip_feed", { chip });
 
 export const setWatchLater = (video: FeedItem, add: boolean) =>

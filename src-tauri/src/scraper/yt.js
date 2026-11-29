@@ -328,6 +328,11 @@
       const max = p.maxItems || 60;
       for (let i = 0; i < 50 && !window.ytInitialData; i++) await sleep(200);
 
+      if (p.kind === "chips") {
+        await waitFor(() => collectChips().length, 8000);
+        return report(jobId, true, { videos: [], loggedIn: loggedIn(), chips: collectChips() });
+      }
+
       if (p.kind === "chip") {
         // Home filtered by one topic chip: click it like a person would.
         const want = String(p.chip).trim().toLowerCase();

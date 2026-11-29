@@ -97,6 +97,10 @@ fn selftest(app: tauri::AppHandle, mode: String) {
                 Err(e) => log::error!("selftest linkedin failed: {e}"),
             },
             // wl:<id>: add to Watch later, then remove again (round trip test).
+            "chips" => match scraper::chips(&app, &jobs).await {
+                Ok(c) => log::info!("selftest: chips={c:?}"),
+                Err(e) => log::error!("selftest chips failed: {e}"),
+            },
             "chip" => match scraper::chip_feed(&app, &jobs, arg, 30).await {
                 Ok(s) => log::info!(
                     "selftest: chip {arg}: {} videos, first={:?}, chips={:?}",
@@ -171,6 +175,8 @@ pub fn run() {
             commands::search_youtube,
             commands::set_watch_later,
             commands::chip_feed,
+            commands::yt_chips,
+            commands::hide_post,
             commands::get_posts,
             commands::refresh_linkedin,
             commands::open_post,

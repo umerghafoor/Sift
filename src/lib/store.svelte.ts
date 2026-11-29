@@ -40,6 +40,8 @@ class AppStore {
   currentPost = $state<Post | null>(null);
   /** Video shown in the long-press preview. */
   peek = $state<FeedItem | null>(null);
+  /** LinkedIn post whose options sheet is open (long press). */
+  postMenu = $state<Post | null>(null);
   /** Bumped after each sync so the feed can jump back to the top. */
   syncSeq = $state(0);
   /** Search box text: filters the current list as you type. */
@@ -106,6 +108,9 @@ class AppStore {
   /** Show Home narrowed to one topic (null = everything). */
   async selectChip(chip: string | null) {
     if (this.busy) return;
+    // Topics belong to YouTube Home; jump there first from other pages.
+    if (this.source !== "home") await this.setSource("home");
+    if (this.busy) return;
     if (!chip) {
       this.chip = null;
       this.results = null;
@@ -146,6 +151,25 @@ class AppStore {
       } catch {}
     } catch {}
     await this.load();
+    // Topics are shown on every page: fetch them once if none are saved yet.
+    if (!this.chips.length) {
+      api
+        .ytChips()
+        .then((c) => {
+          if (c.length) this.chips = c;
+        })
+        .catch(() => {});
+    }
+  }
+
+  async hidePost(post: Post) {
+    try {
+      await api.hidePost(post.id);
+      this.posts = this.posts.filter((p) => p.id !== post.id);
+      this.notify("Post hidden");
+    } catch (e) {
+      this.notify(String(e), true);
+    }
   }
 
   async setGptEnabled(on: boolean) {

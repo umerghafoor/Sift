@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-yt-chips"
+description = "Enables the yt_chips command without any pre-configured scope."
+commands.allow = ["yt_chips"]
+
+[[permission]]
+identifier = "deny-yt-chips"
+description = "Denies the yt_chips command without any pre-configured scope."
+commands.deny = ["yt_chips"]

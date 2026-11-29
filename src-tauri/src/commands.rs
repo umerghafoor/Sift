@@ -207,6 +207,26 @@ pub async fn video_details(
     Ok(details)
 }
 
+/// Hide a LinkedIn post from Sift (it stays hidden if scraped again).
+#[tauri::command]
+pub fn hide_post(db: State<'_, Db>, id: String) -> Result<()> {
+    db.hide_post(&id)
+}
+
+/// Home's current topic chips, read from a fresh YouTube Home load.
+#[tauri::command]
+pub async fn yt_chips(
+    app: AppHandle,
+    db: State<'_, Db>,
+    jobs: State<'_, WebJobs>,
+) -> Result<Vec<String>> {
+    let chips = scraper::chips(&app, &jobs).await?;
+    if !chips.is_empty() {
+        db.set_setting("yt_chips", &serde_json::to_string(&chips)?)?;
+    }
+    Ok(chips)
+}
+
 #[tauri::command]
 pub fn get_posts(db: State<'_, Db>) -> Result<Vec<Post>> {
     db.posts(150)

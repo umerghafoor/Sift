@@ -1,6 +1,9 @@
 <script lang="ts">
   import type { Post } from "../lib/types";
   import Icon from "./Icon.svelte";
+  import { longpress } from "../lib/longpress";
+  import { pop } from "../lib/sound";
+  import { store } from "../lib/store.svelte";
 
   interface Props {
     post: Post;
@@ -23,6 +26,10 @@
   class:short={post.text.length < 180}
   style="--grow-delay: {Math.min(index, 12) * 35}ms{rowStart ? '; grid-column-start: 1' : ''}"
   onclick={() => onopen(post)}
+  use:longpress={() => {
+    pop();
+    store.postMenu = post;
+  }}
 >
   <div class="who">
     {#if post.avatar && !avatarFailed}

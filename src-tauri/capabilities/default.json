@@ -25,6 +25,8 @@
     "allow-search-youtube",
     "allow-set-watch-later",
     "allow-chip-feed",
+    "allow-yt-chips",
+    "allow-hide-post",
     "allow-get-posts",
     "allow-refresh-linkedin",
     "allow-open-post"

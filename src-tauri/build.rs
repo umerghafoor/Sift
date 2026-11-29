@@ -18,6 +18,8 @@ const COMMANDS: &[&str] = &[
     "search_youtube",
     "set_watch_later",
     "chip_feed",
+    "yt_chips",
+    "hide_post",
     "get_posts",
     "refresh_linkedin",
     "open_post",

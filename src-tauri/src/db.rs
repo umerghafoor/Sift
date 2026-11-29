@@ -74,6 +74,9 @@ INSERT INTO feed_entries (source, video_id, rank, seen_at)
 "#;
 
 // v3: LinkedIn posts.
+/// v4: posts the user chose to hide.
+const SCHEMA_V4: &str = "ALTER TABLE posts ADD COLUMN hidden INTEGER NOT NULL DEFAULT 0;";
+
 const SCHEMA_V3: &str = r#"
 CREATE TABLE posts (
     id         TEXT PRIMARY KEY,
@@ -203,6 +206,10 @@ impl Db {
             conn.execute_batch(SCHEMA_V3)?;
             conn.pragma_update(None, "user_version", 3)?;
         }
+        if version < 4 {
+            conn.execute_batch(SCHEMA_V4)?;
+            conn.pragma_update(None, "user_version", 4)?;
+        }
         Ok(Db {
             conn: Arc::new(Mutex::new(conn)),
         })
@@ -310,7 +317,7 @@ impl Db {
         let conn = self.lock();
         let mut stmt = conn.prepare(
             "SELECT id, author, headline, avatar, text, images, has_video, poster, link, published
-             FROM posts ORDER BY last_seen DESC, feed_rank ASC LIMIT ?1",
+             FROM posts WHERE hidden = 0 ORDER BY last_seen DESC, feed_rank ASC LIMIT ?1",
         )?;
         let rows = stmt.query_map(params![limit], |r| {
             let images: String = r.get(5)?;
@@ -328,6 +335,12 @@ impl Db {
             })
         })?;
         Ok(rows.collect::<rusqlite::Result<Vec<_>>>()?)
+    }
+
+    pub fn hide_post(&self, id: &str) -> Result<()> {
+        self.lock()
+            .execute("UPDATE posts SET hidden = 1 WHERE id = ?1", params![id])?;
+        Ok(())
     }
 
     pub fn prune_posts(&self, older_than_days: i64) -> Result<usize> {

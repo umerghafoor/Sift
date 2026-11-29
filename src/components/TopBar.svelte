@@ -42,10 +42,10 @@
     {/if}
   </form>
 
-  {#if store.source === "home" && store.chips.length}
+  {#if store.chips.length}
     <!-- YouTube Home topics. Tap again (or All) to go back to the full feed. -->
     <div class="chips">
-      <button class:on={!store.chip} disabled={!!store.busy} onclick={() => store.selectChip(null)}>All</button>
+      <button class:on={store.source === "home" && !store.chip} disabled={!!store.busy} onclick={() => store.selectChip(null)}>All</button>
       {#each store.chips as c (c)}
         <button
           class:on={store.chip === c}

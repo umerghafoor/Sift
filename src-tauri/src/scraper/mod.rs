@@ -42,6 +42,20 @@ pub async fn fetch_feed(
     Ok(serde_json::from_value(data)?)
 }
 
+/// Just the topic chips from YouTube Home (no scrolling).
+pub async fn chips(app: &AppHandle, jobs: &WebJobs) -> Result<Vec<String>> {
+    let data = jobs
+        .run(
+            app,
+            Site::YouTube,
+            Some(Site::YouTube.home_url()),
+            json!({ "kind": "chips" }),
+            Duration::from_secs(40),
+        )
+        .await?;
+    Ok(serde_json::from_value::<FeedScrape>(data)?.chips)
+}
+
 /// Home filtered by one of its topic chips.
 pub async fn chip_feed(app: &AppHandle, jobs: &WebJobs, chip: &str, max_items: i64) -> Result<FeedScrape> {
     let data = jobs
