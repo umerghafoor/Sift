@@ -605,9 +605,12 @@
   .hero-time {
     font-size: clamp(72px, 11vw, 168px);
     font-weight: 800;
-    letter-spacing: -0.04em;
-    color: var(--accent);
+    letter-spacing: -0.02em;
     font-variant-numeric: tabular-nums;
+    /* Outline lettering. */
+    color: transparent;
+    -webkit-text-stroke: clamp(2px, 0.25vw, 4px) var(--accent);
+    paint-order: stroke fill;
   }
   .hero-date {
     font-size: clamp(20px, 2.2vw, 34px);
