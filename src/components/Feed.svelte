@@ -33,8 +33,12 @@
   // distance from the finger, then glides back (no overshoot), so the list looks pulled.
   interface Row {
     els: HTMLElement[];
+    imgs: HTMLElement[];
+    top: number;
+    thumbH: number;
     center: number;
     x: number;
+    shift: number;
   }
   let rows: Row[] = [];
   // Column edges, used to place static rounded "corner caps" at the viewport
@@ -74,7 +78,10 @@
   const reduceMotion = matchMedia("(prefers-reduced-motion: reduce)").matches;
 
   function buildRows() {
-    for (const r of rows) for (const el of r.els) el.style.translate = "";
+    for (const r of rows) {
+      for (const el of r.els) el.style.translate = "";
+      for (const img of r.imgs) img.style.translate = "";
+    }
     rows = [];
     if (!grid) {
       cols = [];
@@ -86,7 +93,19 @@
       list.push(el);
       byTop.set(el.offsetTop, list);
     }
-    for (const [top, els] of byTop) rows.push({ els, center: top + els[0].offsetHeight / 2, x: 0 });
+    for (const [top, els] of byTop) {
+      const thumb = els[0].querySelector<HTMLElement>(".thumb");
+      rows.push({
+        els,
+        imgs: els.map((el) => el.querySelector<HTMLElement>(".thumb img")).filter((i): i is HTMLElement => !!i),
+        top,
+        thumbH: thumb?.offsetHeight ?? 0,
+        center: top + els[0].offsetHeight / 2,
+        x: 0,
+        shift: 0,
+      });
+    }
+    centerThumbs();
     const first = rows[0]?.els ?? [];
     cols = first.map((el) => ({ left: el.offsetLeft, width: el.offsetWidth }));
   }
@@ -107,6 +126,7 @@
       const t = r.x && near ? `0 ${r.x.toFixed(1)}px` : "";
       for (const el of r.els) if (el.style.translate !== t) el.style.translate = t;
     }
+    centerThumbs();
     frame = moving ? requestAnimationFrame(animateRows) : 0;
     if (!frame) lastFrame = 0;
   }
@@ -125,7 +145,7 @@
   }
 
   $effect(() => {
-    void store.items;
+    void store.visibleItems;
     void grid;
     tick().then(buildRows);
   });
@@ -215,7 +235,39 @@
   }
 
   // A fast fling that hits an edge gets a small bounce.
+  // A thumbnail cut by the top/bottom edge slides its image by half the hidden
+  // amount, so the visible slice shows the middle of the picture.
+  let centerQueued = 0;
+
+  function centerThumbs() {
+    if (!grid) return;
+    const top = scroller.scrollTop - grid.offsetTop;
+    for (const r of rows) {
+      const y = r.top + r.x - top;
+      const h = r.thumbH;
+      let shift = 0;
+      if (h && y < viewH && y + h > 0) {
+        const cutTop = Math.max(0, -y);
+        const cutBottom = Math.max(0, y + h - viewH);
+        shift = Math.round((cutTop - cutBottom) / 2);
+      }
+      if (shift === r.shift) continue;
+      r.shift = shift;
+      const t = shift ? `0 ${shift}px` : "";
+      for (const img of r.imgs) img.style.translate = t;
+    }
+  }
+
+  function queueCenter() {
+    if (frame || centerQueued) return;
+    centerQueued = requestAnimationFrame(() => {
+      centerQueued = 0;
+      centerThumbs();
+    });
+  }
+
   function onScroll() {
+    queueCenter();
     const now = performance.now();
     const top = scroller.scrollTop;
     pullRows(top - prevTop);
@@ -239,9 +291,24 @@
   onDestroy(() => {
     clearTimeout(bounceTimer);
     cancelAnimationFrame(frame);
+    cancelAnimationFrame(centerQueued);
   });
 </script>
 
+<div class="col">
+{#if store.source === "subscriptions" && store.channels.length > 1}
+  <!-- Channel filter. data-noswipe: sideways scrolling here must not resize the bar. -->
+  <div class="chips" data-noswipe>
+    <button class:on={store.channel === null} onclick={() => (store.channel = null)}>
+      All <span class="n">{store.items.length}</span>
+    </button>
+    {#each store.channels as c (c.name)}
+      <button class:on={store.channel === c.name} onclick={() => (store.channel = store.channel === c.name ? null : c.name)}>
+        {c.name} <span class="n">{c.count}</span>
+      </button>
+    {/each}
+  </div>
+{/if}
 <div class="wrap" style="mask-image: {mask}; -webkit-mask-image: {mask}">
   {#if pull > 2 || busy || springing}
     <div
@@ -272,7 +339,7 @@
     ontouchcancel={onTouchEnd}
   >
     <div class="content" class:springing style="transform: translateY({stretch}px)">
-      {#if store.items.length === 0}
+      {#if store.visibleItems.length === 0}
         <div class="empty">
           {#if store.busy === "scraping"}
             <Icon name={SOURCES.find((s) => s.id === store.source)?.icon ?? "home"} size={64} />
@@ -290,7 +357,7 @@
         </div>
       {:else}
         <div class="grid" bind:this={grid}>
-          {#each store.items as item, i (item.id)}
+          {#each store.visibleItems as item, i (item.id)}
             <VideoCard {item} index={i} onopen={(it) => store.open(it)} />
           {/each}
         </div>
@@ -298,12 +365,40 @@
     </div>
   </section>
 </div>
+</div>
 
 <style>
   /* Rounded viewport: cards cut off at the edges get rounded corners too. */
+  .col {
+    height: 100%;
+    display: flex;
+    flex-direction: column;
+  }
+  .chips {
+    flex: none;
+    display: flex;
+    gap: 10px;
+    overflow-x: auto;
+    touch-action: pan-x;
+    overscroll-behavior-x: contain;
+    padding: 12px 12px 0;
+  }
+  .chips button {
+    flex: none;
+    min-height: 48px;
+    padding: 0 18px;
+    font-size: 15px;
+    white-space: nowrap;
+  }
+  .chips .n {
+    margin-left: 6px;
+    font-size: 12px;
+    opacity: 0.7;
+  }
   .wrap {
     position: relative;
-    height: calc(100% - 24px);
+    flex: 1;
+    min-height: 0;
     margin: 12px 0 12px 12px;
     overflow: hidden;
     border-radius: var(--radius);

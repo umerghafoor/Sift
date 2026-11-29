@@ -35,7 +35,7 @@
   // Sideways swipes anywhere outside the player resize the bar.
   // (The player uses horizontal swipes for seeking.)
   function swipeDown(e: PointerEvent) {
-    if (store.view === "player" || (e.target as Element | null)?.closest?.('[role="slider"]')) {
+    if (store.view === "player" || (e.target as Element | null)?.closest?.('[role="slider"], [data-noswipe]')) {
       swipeX = NaN;
       return;
     }

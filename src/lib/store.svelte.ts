@@ -24,6 +24,22 @@ class AppStore {
   current = $state<FeedItem | null>(null);
   menuOpen = $state(false);
   source = $state<FeedSource>("home");
+  /** Channel filter (Subscriptions); null = all channels. */
+  channel = $state<string | null>(null);
+
+  /** Channels in the current list, most videos first. */
+  get channels(): { name: string; count: number }[] {
+    const counts = new Map<string, number>();
+    for (const i of this.items) if (i.channel) counts.set(i.channel, (counts.get(i.channel) ?? 0) + 1);
+    return [...counts]
+      .map(([name, count]) => ({ name, count }))
+      .sort((a, b) => b.count - a.count || a.name.localeCompare(b.name));
+  }
+
+  get visibleItems(): FeedItem[] {
+    const c = this.channel;
+    return c ? this.items.filter((i) => i.channel === c) : this.items;
+  }
   gptEnabled = $state(true);
   queue = $state.raw<FeedItem[]>([]);
 
@@ -112,6 +128,7 @@ class AppStore {
     this.view = "feed";
     if (source === this.source) return;
     this.source = source;
+    this.channel = null;
     this.items = [];
     await this.load();
     if (this.stats.total === 0) void this.sync();
@@ -129,7 +146,7 @@ class AppStore {
   }
 
   open(item: FeedItem) {
-    this.queue = this.items;
+    this.queue = this.visibleItems;
     this.current = item;
     this.view = "player";
   }
