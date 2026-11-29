@@ -728,6 +728,15 @@
     gap: 18px;
     min-height: 0;
   }
+  /* Controls sit at the bottom of the side column (easy thumb reach),
+     Up next fills the space between them and the top buttons. */
+  .side > .panel {
+    order: 2;
+    margin-top: auto;
+  }
+  .side > .upnext {
+    order: 1;
+  }
   .panel {
     border-radius: 40px;
     box-shadow: var(--clay);
