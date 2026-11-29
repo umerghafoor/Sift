@@ -25,7 +25,8 @@ use crate::error::{AppError, Result};
 /// Every webview sharing the profile must use identical browser args.
 pub const BROWSER_ARGS: &str = "--disable-features=msWebOOUI,msPdfOOUI,msSmartScreenProtection,CalculateNativeWinOcclusion \
      --disable-renderer-backgrounding --disable-background-timer-throttling \
-     --autoplay-policy=no-user-gesture-required";
+     --autoplay-policy=no-user-gesture-required \
+     --enable-gpu-rasterization --enable-zero-copy --ignore-gpu-blocklist";
 
 const PAGE_LOAD_TIMEOUT: Duration = Duration::from_secs(60);
 

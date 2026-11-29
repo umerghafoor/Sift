@@ -32,6 +32,10 @@
     x: number;
   }
   let rows: Row[] = [];
+  // Column edges, used to place static rounded "corner caps" at the viewport
+  // edges so cut-off cards look rounded without any per-frame repaint.
+  let cols = $state<{ left: number; width: number }[]>([]);
+  const CAP = 30; // matches --radius on thumbnails
   let fingerY: number | null = null;
   let prevTop = 0;
   let frame = 0;
@@ -43,7 +47,10 @@
   function buildRows() {
     for (const r of rows) for (const el of r.els) el.style.translate = "";
     rows = [];
-    if (!grid) return;
+    if (!grid) {
+      cols = [];
+      return;
+    }
     const byTop = new Map<number, HTMLElement[]>();
     for (const el of Array.from(grid.children) as HTMLElement[]) {
       const list = byTop.get(el.offsetTop) ?? [];
@@ -51,6 +58,8 @@
       byTop.set(el.offsetTop, list);
     }
     for (const [top, els] of byTop) rows.push({ els, center: top + els[0].offsetHeight / 2, x: 0 });
+    const first = rows[0]?.els ?? [];
+    cols = first.map((el) => ({ left: el.offsetLeft, width: el.offsetWidth }));
   }
 
   function animateRows(now: number) {
@@ -202,6 +211,13 @@
     </div>
   {/if}
 
+  {#each cols as c, i (i)}
+    <span class="cap tl" style="left: {c.left}px"></span>
+    <span class="cap tr" style="left: {c.left + c.width - CAP}px"></span>
+    <span class="cap bl" style="left: {c.left}px"></span>
+    <span class="cap br" style="left: {c.left + c.width - CAP}px"></span>
+  {/each}
+
   <section
     class="feed"
     role="feed"
@@ -236,20 +252,72 @@
 </div>
 
 <style>
+  /* Rounded viewport: cards cut off at the edges get rounded corners too. */
   .wrap {
     position: relative;
-    height: 100%;
+    height: calc(100% - 24px);
+    margin: 12px 0 12px 12px;
     overflow: hidden;
+    border-radius: var(--radius);
+    corner-shape: squircle;
   }
   .feed {
     height: 100%;
     overflow-y: auto;
     overflow-anchor: none;
-    padding: 20px 24px 40px;
+    padding: 0 12px 24px 0;
     overscroll-behavior: none;
   }
   .content {
     will-change: transform;
+  }
+  /* Own GPU layer per card: lazy-pull moves are compositor-only. */
+  .grid > :global(*) {
+    will-change: translate;
+  }
+  /* Corner caps: a squircle hole (same shape as the thumbnail corners) in a
+     bg-colored square, on its own GPU layer above the cards. */
+  .cap {
+    position: absolute;
+    z-index: 4;
+    width: 30px;
+    height: 30px;
+    overflow: hidden;
+    pointer-events: none;
+    transform: translateZ(0);
+  }
+  .cap::before {
+    content: "";
+    position: absolute;
+    width: 60px;
+    height: 60px;
+    border-radius: var(--radius);
+    corner-shape: squircle;
+    box-shadow: 0 0 0 40px var(--bg);
+  }
+  .tl,
+  .tr {
+    top: 0;
+  }
+  .bl,
+  .br {
+    bottom: 0;
+  }
+  .tl::before {
+    left: 0;
+    top: 0;
+  }
+  .tr::before {
+    right: 0;
+    top: 0;
+  }
+  .bl::before {
+    left: 0;
+    bottom: 0;
+  }
+  .br::before {
+    right: 0;
+    bottom: 0;
   }
   .content.springing {
     /* Smooth glide back, no overshoot. */
