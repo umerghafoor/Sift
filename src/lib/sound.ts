@@ -154,7 +154,7 @@ export function scratch(speed: number) {
   if (!scratchSrc) startScratch(a);
   const s = Math.min(1, speed / 3);
   const t = a.currentTime;
-  scratchGain!.gain.setTargetAtTime(0.9 + 1.6 * s, t, 0.02);
+  scratchGain!.gain.setTargetAtTime(0.18 + 0.32 * s, t, 0.03);
   scratchFilter!.frequency.setTargetAtTime(2200 + 1400 * s, t, 0.08);
   scratchSrc!.playbackRate.setTargetAtTime(0.45 + 0.3 * s, t, 0.08);
   clearTimeout(scratchIdle);
