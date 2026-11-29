@@ -15,24 +15,51 @@ use crate::{
     webjob::{Site, WebJobs, BROWSER_ARGS},
 };
 
-/// `YTV_SELFTEST=feed` scrapes the feed once, logs the result and exits.
+/// `YTV_SELFTEST=feed[:source]` scrapes a list once, logs the result and exits.
 fn selftest(app: tauri::AppHandle, mode: String) {
     tauri::async_runtime::spawn(async move {
         let jobs = app.state::<WebJobs>();
-        match mode.as_str() {
-            "feed" => match scraper::fetch_feed(&app, &jobs, 80).await {
-                Ok(feed) => {
-                    log::info!("selftest: {} videos, logged_in={}", feed.videos.len(), feed.logged_in);
-                    for v in feed.videos.iter().take(5) {
-                        log::info!("selftest: {} | {} | {} | {}", v.id, v.title, v.channel, v.duration_text);
+        let (mode, arg) = mode.split_once(':').unwrap_or((mode.as_str(), "home"));
+        match mode {
+            "feed" => {
+                let source: models::FeedSource =
+                    match serde_json::from_value(serde_json::json!(arg)) {
+                        Ok(s) => s,
+                        Err(e) => {
+                            log::error!("bad source '{arg}': {e}");
+                            app.exit(1);
+                            return;
+                        }
+                    };
+                match scraper::fetch_feed(&app, &jobs, source, 80).await {
+                    Ok(feed) => {
+                        log::info!(
+                            "selftest: {} videos, logged_in={}",
+                            feed.videos.len(),
+                            feed.logged_in
+                        );
+                        for v in feed.videos.iter().take(5) {
+                            log::info!(
+                                "selftest: {} | {} | {} | {}",
+                                v.id,
+                                v.title,
+                                v.channel,
+                                v.duration_text
+                            );
+                        }
                     }
+                    Err(e) => log::error!("selftest feed failed: {e}"),
                 }
-                Err(e) => log::error!("selftest feed failed: {e}"),
-            },
+            }
             "status" => {
                 for site in [Site::YouTube, Site::Gpt] {
                     match scraper::status(&app, &jobs, site).await {
-                        Ok(s) => log::info!("selftest: {:?} logged_in={} ({})", site, s.logged_in, s.detail),
+                        Ok(s) => log::info!(
+                            "selftest: {:?} logged_in={} ({})",
+                            site,
+                            s.logged_in,
+                            s.detail
+                        ),
                         Err(e) => log::error!("selftest status {:?} failed: {e}", site),
                     }
                 }

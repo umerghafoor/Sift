@@ -1,6 +1,6 @@
 <script lang="ts">
   import { onDestroy, onMount, tick } from "svelte";
-  import { store } from "../lib/store.svelte";
+  import { isFiltered, SOURCES, store } from "../lib/store.svelte";
   import Icon from "./Icon.svelte";
   import VideoCard from "./VideoCard.svelte";
 
@@ -248,7 +248,13 @@
     <div class="content" class:springing style="transform: translateY({stretch}px)">
       {#if store.items.length === 0}
         <div class="empty">
-          {#if store.stats.total === 0}
+          {#if store.busy === "scraping"}
+            <Icon name={SOURCES.find((s) => s.id === store.source)?.icon ?? "home"} size={64} />
+            <p>Loading {SOURCES.find((s) => s.id === store.source)?.label}...</p>
+          {:else if store.stats.total === 0 && !isFiltered(store.source)}
+            <Icon name={SOURCES.find((s) => s.id === store.source)?.icon ?? "home"} size={64} />
+            <p>Nothing here. Pull down or tap <Icon name="sync" size={20} /> to refresh</p>
+          {:else if store.stats.total === 0}
             <Icon name="sync" size={64} />
             <p>Log in under <Icon name="menu" size={20} /> → Accounts, then pull down or tap <Icon name="sync" size={20} /></p>
           {:else}

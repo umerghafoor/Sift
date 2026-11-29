@@ -2,12 +2,11 @@
   import * as api from "../lib/api";
   import { fullscreen } from "../lib/fullscreen.svelte";
   import type { IconName } from "../lib/icons";
-  import { store } from "../lib/store.svelte";
+  import { isFiltered, SOURCES, store } from "../lib/store.svelte";
   import type { Preset, View } from "../lib/types";
   import Icon from "./Icon.svelte";
 
   const pages: { id: View; label: string; icon: IconName }[] = [
-    { id: "feed", label: "Feed", icon: "grid" },
     { id: "filters", label: "Edit filters", icon: "edit" },
     { id: "connections", label: "Accounts", icon: "person" },
   ];
@@ -39,7 +38,22 @@
     <div class="stats">
       <div><b>{store.stats.kept}</b><span>kept</span></div>
       <div><b>{store.stats.total}</b><span>total</span></div>
-      {#if store.gptEnabled}<div><b>{store.stats.pending}</b><span>to judge</span></div>{/if}
+      {#if store.gptEnabled && isFiltered(store.source)}<div><b>{store.stats.pending}</b><span>to judge</span></div>{/if}
+    </div>
+
+    <div class="label">Library</div>
+    <div class="group">
+      {#each SOURCES as s (s.id)}
+        <button
+          class:on={store.view === "feed" && store.source === s.id}
+          onclick={() => {
+            store.menuOpen = false;
+            void store.setSource(s.id);
+          }}
+        >
+          <Icon name={s.icon} /><span>{s.label}</span>
+        </button>
+      {/each}
     </div>
 
     <div class="group">
@@ -63,6 +77,7 @@
     </div>
 
     {#if store.gptEnabled}
+      {#if isFiltered(store.source)}
       <div class="label">Show</div>
       <div class="group">
         <button class:on={!store.showAll} onclick={() => store.setShowAll(false)}>
@@ -72,6 +87,7 @@
           <Icon name="list" /><span>Everything</span>
         </button>
       </div>
+      {/if}
 
       <div class="label">Filter preset</div>
       <div class="group">

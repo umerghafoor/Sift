@@ -50,6 +50,27 @@ export const icons = {
     tone: "rose", body: CIRCLE, extra: `<path class="sl" d="M8.7 8.7l6.6 6.6M15.3 8.7l-6.6 6.6"/>` },
   menu: {
     tone: "slate", body: TILE, extra: `<path class="sl" d="M7.5 8.3h9M7.5 12h9M7.5 15.7h6"/><circle class="a" cx="16.8" cy="15.7" r="1.3"/>` },
+  home: {
+    tone: "blue",
+    body: "M12 3 3 10.2V19.5A1.5 1.5 0 0 0 4.5 21h15a1.5 1.5 0 0 0 1.5-1.5v-9.3z",
+    extra: `<path class="a" d="${sqr(9.5, 13.4, 5, 7.6, 2)}"/>`,
+  },
+  subscriptions: {
+    tone: "rose",
+    under: `<path class="gl" d="${sqr(5.5, 2.5, 13, 3.6, 1.6)}"/>`,
+    body: sqr(2.5, 7, 19, 14, 5),
+    extra: `<path class="s" d="M10 10.9v6.2a.6.6 0 0 0 .9.5l4.9-3.1a.6.6 0 0 0 0-1l-4.9-3.1a.6.6 0 0 0-.9.5z"/>`,
+  },
+  history: {
+    tone: "teal",
+    body: CIRCLE,
+    extra: `<path class="sl" d="M12 7.6V12l2.9 1.9"/><path class="as" d="M5.4 4.6v3.6H9"/>`,
+  },
+  watchLater: {
+    tone: "sand",
+    body: CIRCLE,
+    extra: `<path class="sl" d="M12 7.2V12l3.3 2.1"/>`,
+  },
   info: {
     tone: "blue",
     body: CIRCLE,

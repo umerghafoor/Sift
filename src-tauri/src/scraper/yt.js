@@ -53,14 +53,33 @@
     };
   };
 
+  // Watch later and other playlists.
+  const fromPlaylist = (r) => {
+    const info = text(r.videoInfo).split("•").map((x) => x.trim());
+    return {
+      id: r.videoId,
+      title: text(r.title),
+      channel: text(r.shortBylineText),
+      durationText: text(r.lengthText),
+      views: info[0] || "",
+      published: info[1] || "",
+      description: "",
+    };
+  };
+
   const walk = (node) => {
     if (!node || typeof node !== "object") return;
     if (Array.isArray(node)) {
       for (const n of node) walk(n);
       return;
     }
-    if (node.videoRenderer) {
-      add(fromRenderer(node.videoRenderer));
+    const renderer = node.videoRenderer || node.gridVideoRenderer;
+    if (renderer) {
+      add(fromRenderer(renderer));
+      return;
+    }
+    if (node.playlistVideoRenderer) {
+      add(fromPlaylist(node.playlistVideoRenderer));
       return;
     }
     if (node.lockupViewModel) {

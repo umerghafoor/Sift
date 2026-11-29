@@ -15,15 +15,16 @@ use std::{
 
 use serde_json::{json, Value};
 use tauri::{
-    webview::PageLoadEvent, AppHandle, Emitter, Manager, State, WebviewUrl,
-    WebviewWindow, WebviewWindowBuilder, WindowEvent,
+    webview::PageLoadEvent, AppHandle, Emitter, Manager, State, WebviewUrl, WebviewWindow,
+    WebviewWindowBuilder, WindowEvent,
 };
 use tokio::sync::{oneshot, watch};
 
 use crate::error::{AppError, Result};
 
 /// Every webview sharing the profile must use identical browser args.
-pub const BROWSER_ARGS: &str = "--disable-features=msWebOOUI,msPdfOOUI,msSmartScreenProtection,CalculateNativeWinOcclusion \
+pub const BROWSER_ARGS: &str =
+    "--disable-features=msWebOOUI,msPdfOOUI,msSmartScreenProtection,CalculateNativeWinOcclusion \
      --disable-renderer-backgrounding --disable-background-timer-throttling \
      --autoplay-policy=no-user-gesture-required \
      --enable-gpu-rasterization --enable-zero-copy --ignore-gpu-blocklist";
@@ -46,7 +47,9 @@ impl Site {
     }
 
     pub fn from_label(label: &str) -> Option<Site> {
-        [Site::YouTube, Site::Gpt].into_iter().find(|s| s.label() == label)
+        [Site::YouTube, Site::Gpt]
+            .into_iter()
+            .find(|s| s.label() == label)
     }
 
     pub fn label(self) -> &'static str {
@@ -91,7 +94,9 @@ pub struct WebJobs {
 impl WebJobs {
     fn ready_tx(&self, label: &'static str) -> Arc<watch::Sender<u64>> {
         let mut map = self.ready.lock().unwrap_or_else(|p| p.into_inner());
-        map.entry(label).or_insert_with(|| Arc::new(watch::channel(0).0)).clone()
+        map.entry(label)
+            .or_insert_with(|| Arc::new(watch::channel(0).0))
+            .clone()
     }
 
     fn lock_for(&self, label: &'static str) -> Arc<tokio::sync::Mutex<()>> {
@@ -104,19 +109,23 @@ impl WebJobs {
     }
 
     fn complete(&self, id: u64, result: JobResult) {
-        let tx = self.pending.lock().unwrap_or_else(|p| p.into_inner()).remove(&id);
+        let tx = self
+            .pending
+            .lock()
+            .unwrap_or_else(|p| p.into_inner())
+            .remove(&id);
         if let Some(tx) = tx {
             let _ = tx.send(result);
         }
     }
 
-    /// Run a job inside the site's window. `navigate` reloads the site's home
-    /// page first (fresh state); otherwise an already-loaded window is reused.
+    /// Run a job inside the site's window. `navigate` loads that URL first
+    /// (fresh state); `None` reuses whatever page is already loaded.
     pub async fn run(
         &self,
         app: &AppHandle,
         site: Site,
-        navigate: bool,
+        navigate: Option<&str>,
         payload: Value,
         timeout: Duration,
     ) -> Result<Value> {
@@ -126,32 +135,54 @@ impl WebJobs {
 
         let ready = self.ready_tx(label);
         let mut rx = ready.subscribe();
-        let start = *rx.borrow();
 
-        let wait_for_load = match app.get_webview_window(label) {
-            Some(win) if navigate => {
-                win.eval(format!("window.location.replace({})", json!(site.home_url())))?;
-                true
-            }
-            Some(_) => start == 0,
-            None => {
-                create_window(app, site, false)?;
-                true
+        let wait_loaded = |rx: &mut watch::Receiver<u64>, start: u64| {
+            let mut rx = rx.clone();
+            async move {
+                let loaded = tokio::time::timeout(PAGE_LOAD_TIMEOUT, rx.wait_for(|v| *v > start))
+                    .await
+                    .map(|r| r.is_ok());
+                if matches!(loaded, Ok(true)) {
+                    Ok(())
+                } else {
+                    Err(AppError::msg(format!(
+                        "{label} page did not finish loading"
+                    )))
+                }
             }
         };
 
-        if wait_for_load {
-            let loaded = tokio::time::timeout(PAGE_LOAD_TIMEOUT, rx.wait_for(|v| *v > start))
-                .await
-                .map(|r| r.is_ok());
-            if !matches!(loaded, Ok(true)) {
-                return Err(AppError::msg(format!("{} page did not finish loading", site.label())));
+        let mut on_home = false;
+        let win = match app.get_webview_window(label) {
+            Some(win) => {
+                if navigate.is_none() && *rx.borrow() == 0 {
+                    wait_loaded(&mut rx, 0).await?;
+                }
+                win
+            }
+            None => {
+                let start = *rx.borrow_and_update();
+                let win = create_window(app, site, false)?;
+                wait_loaded(&mut rx, start).await?;
+                on_home = true;
+                win
+            }
+        };
+
+        if let Some(url) = navigate {
+            if !(on_home && url == site.home_url()) {
+                let start = *rx.borrow_and_update();
+                win.eval(format!("window.location.replace({})", json!(url)))?;
+                wait_loaded(&mut rx, start).await?;
             }
         }
 
         let id = self.next_id.fetch_add(1, Ordering::Relaxed) + 1;
         let (tx, done) = oneshot::channel();
-        self.pending.lock().unwrap_or_else(|p| p.into_inner()).insert(id, tx);
+        self.pending
+            .lock()
+            .unwrap_or_else(|p| p.into_inner())
+            .insert(id, tx);
 
         let win = app
             .get_webview_window(label)
@@ -162,7 +193,10 @@ impl WebJobs {
             Ok(Ok(Ok(value))) => Ok(value),
             Ok(Ok(Err(message))) => Err(AppError::msg(message)),
             _ => {
-                self.pending.lock().unwrap_or_else(|p| p.into_inner()).remove(&id);
+                self.pending
+                    .lock()
+                    .unwrap_or_else(|p| p.into_inner())
+                    .remove(&id);
                 Err(AppError::msg(format!("{} job timed out", site.label())))
             }
         }
@@ -170,7 +204,10 @@ impl WebJobs {
 }
 
 fn create_window(app: &AppHandle, site: Site, visible: bool) -> Result<WebviewWindow> {
-    let url = site.home_url().parse().map_err(|e| AppError::msg(format!("bad url: {e}")))?;
+    let url = site
+        .home_url()
+        .parse()
+        .map_err(|e| AppError::msg(format!("bad url: {e}")))?;
     let mut builder = WebviewWindowBuilder::new(app, site.label(), WebviewUrl::External(url))
         .title(site.title())
         .inner_size(1100.0, 850.0)
@@ -228,7 +265,13 @@ pub fn bridge_ready(window: WebviewWindow, jobs: State<'_, WebJobs>) {
 
 /// Called by injected scripts when a job finishes (or fails).
 #[tauri::command]
-pub fn bridge_report(window: WebviewWindow, jobs: State<'_, WebJobs>, job_id: u64, ok: bool, data: Value) {
+pub fn bridge_report(
+    window: WebviewWindow,
+    jobs: State<'_, WebJobs>,
+    job_id: u64,
+    ok: bool,
+    data: Value,
+) {
     if Site::from_label(window.label()).is_none() {
         return;
     }
@@ -246,5 +289,8 @@ pub fn bridge_progress(app: AppHandle, window: WebviewWindow, job_id: u64, messa
         return;
     }
     log::debug!("job {job_id}: {message}");
-    let _ = app.emit("job-progress", json!({ "jobId": job_id, "message": message }));
+    let _ = app.emit(
+        "job-progress",
+        json!({ "jobId": job_id, "message": message }),
+    );
 }

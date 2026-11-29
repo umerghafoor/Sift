@@ -9,7 +9,7 @@ use rusqlite::{params, Connection, OptionalExtension, Row};
 
 use crate::{
     error::{AppError, Result},
-    models::{FeedItem, Preset, Stats, Verdict, Video},
+    models::{FeedItem, FeedSource, Preset, Stats, Verdict, Video},
 };
 
 const SCHEMA_V1: &str = r#"
@@ -58,6 +58,22 @@ CREATE TABLE settings (
     value TEXT NOT NULL
 );
 "#;
+
+// v2: which list (home, subscriptions, history, watch later) each video is in.
+const SCHEMA_V2: &str = r#"
+CREATE TABLE feed_entries (
+    source   TEXT NOT NULL,
+    video_id TEXT NOT NULL REFERENCES videos(id) ON DELETE CASCADE,
+    rank     INTEGER NOT NULL,
+    seen_at  INTEGER NOT NULL,
+    PRIMARY KEY (source, video_id)
+);
+CREATE INDEX idx_entries_source ON feed_entries(source, seen_at DESC, rank ASC);
+INSERT INTO feed_entries (source, video_id, rank, seen_at)
+    SELECT 'home', id, feed_rank, last_seen FROM videos;
+"#;
+
+const FILTERED_SOURCES: &str = "('home', 'subscriptions')";
 
 const DEFAULT_PRESETS: &[(&str, &str)] = &[
     (
@@ -126,17 +142,29 @@ impl Db {
             }
             conn.pragma_update(None, "user_version", 1)?;
         }
-        Ok(Db { conn: Arc::new(Mutex::new(conn)) })
+        if version < 2 {
+            conn.execute_batch(SCHEMA_V2)?;
+            conn.pragma_update(None, "user_version", 2)?;
+        }
+        Ok(Db {
+            conn: Arc::new(Mutex::new(conn)),
+        })
     }
 
     fn lock(&self) -> std::sync::MutexGuard<'_, Connection> {
         self.conn.lock().unwrap_or_else(|p| p.into_inner())
     }
 
-    pub fn upsert_videos(&self, videos: &[Video]) -> Result<usize> {
+    pub fn upsert_videos(&self, source: FeedSource, videos: &[Video]) -> Result<usize> {
         let mut conn = self.lock();
         let tx = conn.transaction()?;
         let ts = now();
+        if source.snapshot() {
+            tx.execute(
+                "DELETE FROM feed_entries WHERE source = ?1",
+                params![source.as_str()],
+            )?;
+        }
         {
             let mut stmt = tx.prepare(
                 "INSERT INTO videos (id, title, channel, duration_text, duration_secs, views, published,
@@ -166,6 +194,13 @@ impl Db {
                     rank as i64
                 ])?;
             }
+            let mut entry = tx.prepare(
+                "INSERT INTO feed_entries (source, video_id, rank, seen_at) VALUES (?1, ?2, ?3, ?4)
+                 ON CONFLICT(source, video_id) DO UPDATE SET rank = excluded.rank, seen_at = excluded.seen_at",
+            )?;
+            for (rank, v) in videos.iter().enumerate() {
+                entry.execute(params![source.as_str(), v.id, rank as i64, ts])?;
+            }
         }
         tx.commit()?;
         Ok(videos.len())
@@ -173,28 +208,47 @@ impl Db {
 
     pub fn prune(&self, older_than_days: i64) -> Result<usize> {
         let cutoff = now() - older_than_days * 86_400;
-        Ok(self.lock().execute(
-            "DELETE FROM videos WHERE last_seen < ?1 AND id NOT IN (SELECT video_id FROM progress)",
+        let conn = self.lock();
+        conn.execute(
+            &format!(
+                "DELETE FROM feed_entries WHERE source IN {FILTERED_SOURCES} AND seen_at < ?1"
+            ),
             params![cutoff],
+        )?;
+        Ok(conn.execute(
+            "DELETE FROM videos WHERE id NOT IN (SELECT video_id FROM feed_entries)
+                                AND id NOT IN (SELECT video_id FROM progress)",
+            [],
         )?)
     }
 
-    pub fn feed(&self, only_kept: bool, prompt_hash: &str, limit: i64) -> Result<Vec<FeedItem>> {
-        let (filter, order) = if only_kept {
-            ("WHERE d.keep = 1", "v.last_seen DESC, d.score DESC, v.feed_rank ASC")
+    pub fn feed(
+        &self,
+        source: FeedSource,
+        only_kept: bool,
+        prompt_hash: &str,
+        limit: i64,
+    ) -> Result<Vec<FeedItem>> {
+        let only_kept = only_kept && source.filtered();
+        let filter = if only_kept { "AND d.keep = 1" } else { "" };
+        let order = if source.snapshot() {
+            "e.rank ASC"
+        } else if only_kept {
+            "e.seen_at DESC, d.score DESC, e.rank ASC"
         } else {
-            ("", "v.last_seen DESC, v.feed_rank ASC")
+            "e.seen_at DESC, e.rank ASC"
         };
         let sql = format!(
             "SELECT {VIDEO_COLS}, d.keep, d.score, d.reason, COALESCE(p.position_secs, 0)
-             FROM videos v
+             FROM feed_entries e
+             JOIN videos v ON v.id = e.video_id
              LEFT JOIN verdicts d ON d.video_id = v.id AND d.prompt_hash = ?1
              LEFT JOIN progress p ON p.video_id = v.id
-             {filter} ORDER BY {order} LIMIT ?2"
+             WHERE e.source = ?3 {filter} ORDER BY {order} LIMIT ?2"
         );
         let conn = self.lock();
         let mut stmt = conn.prepare(&sql)?;
-        let rows = stmt.query_map(params![prompt_hash, limit], |r| {
+        let rows = stmt.query_map(params![prompt_hash, limit, source.as_str()], |r| {
             Ok(FeedItem {
                 video: video_from_row(r)?,
                 keep: r.get::<_, Option<i64>>(9)?.map(|k| k != 0),
@@ -206,22 +260,51 @@ impl Db {
         Ok(rows.collect::<rusqlite::Result<Vec<_>>>()?)
     }
 
-    pub fn stats(&self, prompt_hash: &str) -> Result<Stats> {
+    pub fn stats(&self, source: FeedSource, prompt_hash: &str) -> Result<Stats> {
         let conn = self.lock();
-        let total: i64 = conn.query_row("SELECT COUNT(*) FROM videos", [], |r| r.get(0))?;
-        let (judged, kept): (i64, i64) = conn.query_row(
-            "SELECT COUNT(*), COALESCE(SUM(keep), 0) FROM verdicts WHERE prompt_hash = ?1",
-            params![prompt_hash],
-            |r| Ok((r.get(0)?, r.get(1)?)),
+        let (total, judged, kept): (i64, i64, i64) = conn.query_row(
+            "SELECT COUNT(*), COUNT(d.video_id), COALESCE(SUM(d.keep), 0)
+             FROM feed_entries e
+             LEFT JOIN verdicts d ON d.video_id = e.video_id AND d.prompt_hash = ?1
+             WHERE e.source = ?2",
+            params![prompt_hash, source.as_str()],
+            |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?)),
         )?;
-        Ok(Stats { total, kept, pending: (total - judged).max(0) })
+        if !source.filtered() {
+            return Ok(Stats {
+                total,
+                kept: total,
+                pending: 0,
+            });
+        }
+        Ok(Stats {
+            total,
+            kept,
+            pending: (total - judged).max(0),
+        })
+    }
+
+    /// Videos in any filtered list that have no verdict for this prompt yet.
+    pub fn pending(&self, prompt_hash: &str) -> Result<i64> {
+        Ok(self.lock().query_row(
+            &format!(
+                "SELECT COUNT(DISTINCT e.video_id) FROM feed_entries e
+                 WHERE e.source IN {FILTERED_SOURCES}
+                   AND NOT EXISTS (SELECT 1 FROM verdicts d
+                                   WHERE d.video_id = e.video_id AND d.prompt_hash = ?1)"
+            ),
+            params![prompt_hash],
+            |r| r.get(0),
+        )?)
     }
 
     pub fn unjudged(&self, prompt_hash: &str, limit: i64) -> Result<Vec<Video>> {
         let conn = self.lock();
         let mut stmt = conn.prepare(&format!(
             "SELECT {VIDEO_COLS} FROM videos v
-             WHERE NOT EXISTS (SELECT 1 FROM verdicts d WHERE d.video_id = v.id AND d.prompt_hash = ?1)
+             WHERE EXISTS (SELECT 1 FROM feed_entries e
+                           WHERE e.video_id = v.id AND e.source IN {FILTERED_SOURCES})
+               AND NOT EXISTS (SELECT 1 FROM verdicts d WHERE d.video_id = v.id AND d.prompt_hash = ?1)
              ORDER BY v.last_seen DESC, v.feed_rank ASC LIMIT ?2"
         ))?;
         let rows = stmt.query_map(params![prompt_hash, limit], video_from_row)?;
@@ -238,7 +321,14 @@ impl Db {
             )?;
             let ts = now();
             for v in verdicts {
-                stmt.execute(params![v.video_id, prompt_hash, v.keep as i64, v.score, v.reason, ts])?;
+                stmt.execute(params![
+                    v.video_id,
+                    prompt_hash,
+                    v.keep as i64,
+                    v.score,
+                    v.reason,
+                    ts
+                ])?;
             }
         }
         tx.commit()?;
@@ -249,7 +339,11 @@ impl Db {
         let conn = self.lock();
         let mut stmt = conn.prepare("SELECT id, name, prompt FROM presets ORDER BY id")?;
         let rows = stmt.query_map([], |r| {
-            Ok(Preset { id: r.get(0)?, name: r.get(1)?, prompt: r.get(2)? })
+            Ok(Preset {
+                id: r.get(0)?,
+                name: r.get(1)?,
+                prompt: r.get(2)?,
+            })
         })?;
         Ok(rows.collect::<rusqlite::Result<Vec<_>>>()?)
     }
@@ -272,7 +366,11 @@ impl Db {
                 conn.last_insert_rowid()
             }
         };
-        Ok(Preset { id, name: name.into(), prompt: prompt.into() })
+        Ok(Preset {
+            id,
+            name: name.into(),
+            prompt: prompt.into(),
+        })
     }
 
     pub fn delete_preset(&self, id: i64) -> Result<()> {
@@ -286,7 +384,9 @@ impl Db {
     }
 
     pub fn active_preset(&self) -> Result<Preset> {
-        let wanted = self.setting("active_preset_id")?.and_then(|s| s.parse::<i64>().ok());
+        let wanted = self
+            .setting("active_preset_id")?
+            .and_then(|s| s.parse::<i64>().ok());
         let presets = self.list_presets()?;
         wanted
             .and_then(|id| presets.iter().find(|p| p.id == id).cloned())
@@ -297,7 +397,11 @@ impl Db {
     pub fn setting(&self, key: &str) -> Result<Option<String>> {
         Ok(self
             .lock()
-            .query_row("SELECT value FROM settings WHERE key = ?1", params![key], |r| r.get(0))
+            .query_row(
+                "SELECT value FROM settings WHERE key = ?1",
+                params![key],
+                |r| r.get(0),
+            )
             .optional()?)
     }
 
@@ -383,19 +487,52 @@ mod tests {
     #[test]
     fn verdict_cache_is_keyed_by_prompt_hash() {
         let db = Db::open_memory().unwrap();
-        db.upsert_videos(&[video("a"), video("b")]).unwrap();
+        db.upsert_videos(FeedSource::Home, &[video("a"), video("b")])
+            .unwrap();
         assert_eq!(db.unjudged("h1", 10).unwrap().len(), 2);
         db.save_verdicts(
             "h1",
-            &[Verdict { video_id: "a".into(), keep: true, score: 9, reason: "good".into() }],
+            &[Verdict {
+                video_id: "a".into(),
+                keep: true,
+                score: 9,
+                reason: "good".into(),
+            }],
         )
         .unwrap();
         assert_eq!(db.unjudged("h1", 10).unwrap().len(), 1);
         assert_eq!(db.unjudged("h2", 10).unwrap().len(), 2);
-        assert_eq!(db.feed(true, "h1", 10).unwrap().len(), 1);
-        assert_eq!(db.feed(false, "h1", 10).unwrap().len(), 2);
-        let s = db.stats("h1").unwrap();
+        assert_eq!(db.feed(FeedSource::Home, true, "h1", 10).unwrap().len(), 1);
+        assert_eq!(db.feed(FeedSource::Home, false, "h1", 10).unwrap().len(), 2);
+        let s = db.stats(FeedSource::Home, "h1").unwrap();
         assert_eq!((s.total, s.kept, s.pending), (2, 1, 1));
+        assert_eq!(db.pending("h1").unwrap(), 1);
+    }
+
+    #[test]
+    fn snapshot_lists_are_replaced_and_never_judged() {
+        let db = Db::open_memory().unwrap();
+        db.upsert_videos(FeedSource::History, &[video("a"), video("b")])
+            .unwrap();
+        db.upsert_videos(FeedSource::History, &[video("b")])
+            .unwrap();
+        let items = db.feed(FeedSource::History, true, "h", 10).unwrap();
+        assert_eq!(
+            items
+                .iter()
+                .map(|i| i.video.id.as_str())
+                .collect::<Vec<_>>(),
+            ["b"]
+        );
+        assert_eq!(db.unjudged("h", 10).unwrap().len(), 0);
+        assert_eq!(db.stats(FeedSource::History, "h").unwrap().pending, 0);
+        db.upsert_videos(FeedSource::Subscriptions, &[video("c")])
+            .unwrap();
+        assert_eq!(db.unjudged("h", 10).unwrap().len(), 1);
+        assert!(db
+            .feed(FeedSource::Home, false, "h", 10)
+            .unwrap()
+            .is_empty());
     }
 
     #[test]

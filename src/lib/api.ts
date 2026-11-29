@@ -4,12 +4,14 @@ import type {
   FilterSummary,
   Preset,
   RefreshSummary,
+  FeedSource,
   Site,
   SiteStatus,
 } from "./types";
 
-export const getFeed = (onlyKept: boolean) => invoke<FeedPayload>("get_feed", { onlyKept });
-export const refreshFeed = () => invoke<RefreshSummary>("refresh_feed");
+export const getFeed = (source: FeedSource, onlyKept: boolean) =>
+  invoke<FeedPayload>("get_feed", { source, onlyKept });
+export const refreshFeed = (source: FeedSource) => invoke<RefreshSummary>("refresh_feed", { source });
 export const runFilter = () => invoke<FilterSummary>("run_filter");
 
 export const listPresets = () => invoke<Preset[]>("list_presets");

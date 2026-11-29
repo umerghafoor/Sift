@@ -14,7 +14,7 @@ pub async fn ask(app: &AppHandle, jobs: &WebJobs, prompt: &str) -> Result<String
         .run(
             app,
             Site::Gpt,
-            true,
+            Some(Site::Gpt.home_url()),
             json!({ "kind": "ask", "prompt": prompt, "timeoutMs": 200_000 }),
             Duration::from_secs(300),
         )

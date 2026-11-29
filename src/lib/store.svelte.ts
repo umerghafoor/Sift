@@ -1,6 +1,16 @@
 import { listen } from "@tauri-apps/api/event";
 import * as api from "./api";
-import type { FeedItem, Preset, Stats, View } from "./types";
+import type { FeedItem, FeedSource, Preset, Stats, View } from "./types";
+
+export const SOURCES: { id: FeedSource; label: string; icon: "home" | "subscriptions" | "history" | "watchLater" }[] = [
+  { id: "home", label: "Home", icon: "home" },
+  { id: "subscriptions", label: "Subscriptions", icon: "subscriptions" },
+  { id: "history", label: "History", icon: "history" },
+  { id: "watch_later", label: "Watch later", icon: "watchLater" },
+];
+
+/** Discovery feeds go through the AI filter; personal lists are shown as-is. */
+export const isFiltered = (s: FeedSource) => s === "home" || s === "subscriptions";
 
 class AppStore {
   view = $state<View>("feed");
@@ -13,6 +23,7 @@ class AppStore {
   toast = $state<{ text: string; error: boolean } | null>(null);
   current = $state<FeedItem | null>(null);
   menuOpen = $state(false);
+  source = $state<FeedSource>("home");
   gptEnabled = $state(true);
   queue = $state.raw<FeedItem[]>([]);
 
@@ -46,7 +57,7 @@ class AppStore {
 
   async load() {
     try {
-      const payload = await api.getFeed(this.gptEnabled && !this.showAll);
+      const payload = await api.getFeed(this.source, this.gptEnabled && isFiltered(this.source) && !this.showAll);
       this.items = payload.items;
       this.stats = payload.stats;
       this.preset = payload.preset;
@@ -64,10 +75,10 @@ class AppStore {
     if (this.busy) return;
     try {
       this.busy = "scraping";
-      const refreshed = await api.refreshFeed();
-      if (!refreshed.loggedIn) this.notify("Not logged in to YouTube: this is a generic feed. See Connections.", true);
+      const refreshed = await api.refreshFeed(this.source);
+      if (!refreshed.loggedIn) this.notify("Not logged in to YouTube: this is a generic feed. See Accounts.", true);
       await this.load();
-      if (this.gptEnabled) await this.judge();
+      if (this.gptEnabled && isFiltered(this.source)) await this.judge();
     } catch (e) {
       this.notify(String(e), true);
     } finally {
@@ -95,6 +106,15 @@ class AppStore {
     } finally {
       await this.load();
     }
+  }
+
+  async setSource(source: FeedSource) {
+    this.view = "feed";
+    if (source === this.source) return;
+    this.source = source;
+    this.items = [];
+    await this.load();
+    if (this.stats.total === 0) void this.sync();
   }
 
   async usePreset(id: number) {

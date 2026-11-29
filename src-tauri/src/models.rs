@@ -1,5 +1,45 @@
 use serde::{Deserialize, Serialize};
 
+/// Which YouTube list a video was scraped from.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum FeedSource {
+    Home,
+    Subscriptions,
+    History,
+    WatchLater,
+}
+
+impl FeedSource {
+    pub fn as_str(self) -> &'static str {
+        match self {
+            FeedSource::Home => "home",
+            FeedSource::Subscriptions => "subscriptions",
+            FeedSource::History => "history",
+            FeedSource::WatchLater => "watch_later",
+        }
+    }
+
+    pub fn url(self) -> &'static str {
+        match self {
+            FeedSource::Home => "https://www.youtube.com/",
+            FeedSource::Subscriptions => "https://www.youtube.com/feed/subscriptions",
+            FeedSource::History => "https://www.youtube.com/feed/history",
+            FeedSource::WatchLater => "https://www.youtube.com/playlist?list=WL",
+        }
+    }
+
+    /// Discovery feeds are run through the ChatGPT filter; personal lists are shown as-is.
+    pub fn filtered(self) -> bool {
+        matches!(self, FeedSource::Home | FeedSource::Subscriptions)
+    }
+
+    /// Personal lists are replaced wholesale on each sync so removed items disappear.
+    pub fn snapshot(self) -> bool {
+        !self.filtered()
+    }
+}
+
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct Video {

@@ -63,8 +63,12 @@ struct RawVerdict {
 }
 
 pub fn parse_verdicts(reply: &str, batch: &[Video]) -> Result<Vec<Verdict>> {
-    let start = reply.find('[').ok_or_else(|| AppError::msg("reply contains no JSON array"))?;
-    let end = reply.rfind(']').ok_or_else(|| AppError::msg("reply contains no JSON array"))?;
+    let start = reply
+        .find('[')
+        .ok_or_else(|| AppError::msg("reply contains no JSON array"))?;
+    let end = reply
+        .rfind(']')
+        .ok_or_else(|| AppError::msg("reply contains no JSON array"))?;
     if end < start {
         return Err(AppError::msg("reply contains no JSON array"));
     }
@@ -93,7 +97,7 @@ pub async fn run(app: &AppHandle, db: &Db, jobs: &WebJobs) -> Result<FilterSumma
     let batch_size = db.setting_i64("judge_batch_size", 25).clamp(1, 60);
     let max_run = db.setting_i64("judge_max_per_run", 150).max(1);
 
-    let total = (db.stats(&hash)?.pending).min(max_run) as usize;
+    let total = db.pending(&hash)?.min(max_run) as usize;
     let (mut judged, mut kept, mut failures) = (0usize, 0usize, 0u32);
     emit_progress(app, 0, total);
 
@@ -126,13 +130,19 @@ pub async fn run(app: &AppHandle, db: &Db, jobs: &WebJobs) -> Result<FilterSumma
                 };
                 log::warn!("filter batch failed ({failures}/2): {why}");
                 if failures >= 2 {
-                    return Err(AppError::msg(format!("filtering stopped after repeated failures: {why}")));
+                    return Err(AppError::msg(format!(
+                        "filtering stopped after repeated failures: {why}"
+                    )));
                 }
             }
         }
     }
 
-    Ok(FilterSummary { judged, kept, remaining: db.stats(&hash)?.pending })
+    Ok(FilterSummary {
+        judged,
+        kept,
+        remaining: db.pending(&hash)?,
+    })
 }
 
 #[cfg(test)]
@@ -162,13 +172,20 @@ mod tests {
 
     #[test]
     fn parses_fenced_reply_and_drops_unknown_or_duplicate_ids() {
-        let reply = "Sure!\n```json\n[{\"id\":\"a\",\"keep\":true,\"score\":9.6,\"reason\":\"ok\"},\
+        let reply =
+            "Sure!\n```json\n[{\"id\":\"a\",\"keep\":true,\"score\":9.6,\"reason\":\"ok\"},\
                      {\"id\":\"zzz\",\"keep\":true},{\"id\":\"a\",\"keep\":false},\
                      {\"id\":\"b\",\"keep\":false,\"score\":-3}]\n```";
         let v = parse_verdicts(reply, &[vid("a"), vid("b")]).unwrap();
         assert_eq!(v.len(), 2);
-        assert_eq!((v[0].video_id.as_str(), v[0].keep, v[0].score), ("a", true, 10));
-        assert_eq!((v[1].video_id.as_str(), v[1].keep, v[1].score), ("b", false, 0));
+        assert_eq!(
+            (v[0].video_id.as_str(), v[0].keep, v[0].score),
+            ("a", true, 10)
+        );
+        assert_eq!(
+            (v[1].video_id.as_str(), v[1].keep, v[1].score),
+            ("b", false, 0)
+        );
     }
 
     #[test]

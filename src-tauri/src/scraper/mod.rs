@@ -6,7 +6,7 @@ use tauri::AppHandle;
 
 use crate::{
     error::Result,
-    models::{SiteStatus, Video},
+    models::{FeedSource, SiteStatus, Video},
     webjob::{Site, WebJobs},
 };
 
@@ -19,12 +19,17 @@ pub struct FeedScrape {
     pub logged_in: bool,
 }
 
-pub async fn fetch_feed(app: &AppHandle, jobs: &WebJobs, max_items: i64) -> Result<FeedScrape> {
+pub async fn fetch_feed(
+    app: &AppHandle,
+    jobs: &WebJobs,
+    source: FeedSource,
+    max_items: i64,
+) -> Result<FeedScrape> {
     let data = jobs
         .run(
             app,
             Site::YouTube,
-            true,
+            Some(source.url()),
             json!({ "kind": "feed", "maxItems": max_items }),
             Duration::from_secs(150),
         )
@@ -34,7 +39,13 @@ pub async fn fetch_feed(app: &AppHandle, jobs: &WebJobs, max_items: i64) -> Resu
 
 pub async fn status(app: &AppHandle, jobs: &WebJobs, site: Site) -> Result<SiteStatus> {
     let data = jobs
-        .run(app, site, false, json!({ "kind": "status" }), Duration::from_secs(60))
+        .run(
+            app,
+            site,
+            None,
+            json!({ "kind": "status" }),
+            Duration::from_secs(60),
+        )
         .await?;
     Ok(SiteStatus {
         logged_in: data["loggedIn"].as_bool().unwrap_or(false),

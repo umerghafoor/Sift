@@ -52,4 +52,5 @@ export interface SiteStatus {
 }
 
 export type Site = "youtube" | "gpt";
+export type FeedSource = "home" | "subscriptions" | "history" | "watch_later";
 export type View = "feed" | "player" | "filters" | "connections";
