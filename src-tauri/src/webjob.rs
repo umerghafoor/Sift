@@ -68,8 +68,8 @@ impl Site {
 
     fn title(self) -> &'static str {
         match self {
-            Site::YouTube => "YT Viewr - YouTube login",
-            Site::Gpt => "YT Viewr - ChatGPT login",
+            Site::YouTube => "Sift - YouTube login",
+            Site::Gpt => "Sift - ChatGPT login",
         }
     }
 

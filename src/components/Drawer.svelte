@@ -32,7 +32,7 @@
 <aside class="drawer" class:open={store.menuOpen} aria-hidden={!store.menuOpen} inert={!store.menuOpen}>
   <div class="inner panel-dark">
     <div class="head">
-      <h2>YT Viewr</h2>
+      <h2>Sift</h2>
     </div>
 
     <div class="stats">

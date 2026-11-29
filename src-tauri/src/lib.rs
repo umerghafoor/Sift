@@ -117,7 +117,7 @@ pub fn run() {
             app.manage(Db::open(&dir.join("ytviewr.db"))?);
 
             WebviewWindowBuilder::new(app, "main", WebviewUrl::App("index.html".into()))
-                .title("YT Viewr")
+                .title("Sift")
                 .inner_size(1280.0, 800.0)
                 .min_inner_size(600.0, 500.0)
                 .additional_browser_args(BROWSER_ARGS)
@@ -134,5 +134,5 @@ pub fn run() {
             }
         })
         .run(tauri::generate_context!())
-        .expect("error while running YT Viewr");
+        .expect("error while running Sift");
 }

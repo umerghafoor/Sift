@@ -1,0 +1,15 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024" width="1024" height="1024">
+  <!-- Sift: a sieve funnel that lets a play button through. Flat blue. -->
+  <rect x="64" y="64" width="896" height="896" rx="220" fill="#0d5ba3"/>
+  <!-- funnel rim -->
+  <rect x="214" y="250" width="596" height="96" rx="48" fill="#29b0f0"/>
+  <!-- funnel body -->
+  <path d="M262 346 H762 L582 560 V700 Q582 726 556 738 L470 778 Q442 790 442 760 V560 Z" fill="#29b0f0"/>
+  <!-- sieve holes -->
+  <circle cx="400" cy="298" r="16" fill="#0d5ba3"/>
+  <circle cx="512" cy="298" r="16" fill="#0d5ba3"/>
+  <circle cx="624" cy="298" r="16" fill="#0d5ba3"/>
+  <!-- play button sifting through -->
+  <circle cx="512" cy="452" r="96" fill="#ffffff"/>
+  <path d="M484 404 L484 500 L566 452 Z" fill="#0d5ba3" stroke="#0d5ba3" stroke-width="10" stroke-linejoin="round"/>
+</svg>

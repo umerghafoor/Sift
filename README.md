@@ -1,4 +1,4 @@
-# YT Viewr
+# Sift
 
 A touch-first YouTube player for Windows. It reads your own YouTube home feed, asks ChatGPT which videos match your
 prompt, and plays them with large custom controls. No official APIs are used.
