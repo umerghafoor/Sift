@@ -46,6 +46,9 @@
   const CAP = 14; // matches --radius on thumbnails
   let resizing = $state(false);
   let wrapW = $state(0);
+  // Grid: minmax(300px, 1fr) columns, 20px gap, 12px right padding.
+  const columns = $derived(Math.max(1, Math.floor((wrapW - 12 + 20) / (300 + 20))));
+  const entries = $derived(store.entriesFor(columns));
   let wrapH = $state(0);
 
   // Transparency mask with rounded notches at each column's top and bottom
@@ -141,7 +144,7 @@
   }
 
   $effect(() => {
-    void store.entries;
+    void entries;
     void grid;
     tick().then(buildRows);
   });
@@ -347,7 +350,7 @@
     ontouchcancel={onTouchEnd}
   >
     <div class="content" class:springing style="transform: translateY({stretch}px)">
-      {#if store.entries.length === 0}
+      {#if entries.length === 0}
         <div class="empty">
           {#if store.busy === "scraping"}
             <Icon name={SOURCES.find((s) => s.id === store.source)?.icon ?? "home"} size={64} />
@@ -365,11 +368,17 @@
         </div>
       {:else}
         <div class="grid" bind:this={grid}>
-          {#each store.entries as entry, i (entry.kind === "video" ? entry.item.id : entry.post.id)}
+          {#each entries as entry, i (entry.kind === "video" ? entry.item.id : entry.post.id)}
             {#if entry.kind === "video"}
-              <VideoCard item={entry.item} index={i} onopen={(it) => store.open(it)} />
+              <VideoCard item={entry.item} index={i} rowStart={entry.rowStart} onopen={(it) => store.open(it)} />
             {:else}
-              <PostCard post={entry.post} index={i} onopen={(p) => store.openPost(p)} />
+              <PostCard
+                post={entry.post}
+                index={i}
+                wide={columns >= 2}
+                rowStart={entry.rowStart}
+                onopen={(p) => store.openPost(p)}
+              />
             {/if}
           {/each}
         </div>

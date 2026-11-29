@@ -178,21 +178,36 @@ class AppStore {
   }
 
   /** Feed tiles: on Home, LinkedIn posts are spread evenly among the videos. */
-  /** Feed tiles. Home: a LinkedIn post after every few videos, from the top. */
-  get entries(): FeedEntry[] {
-    if (this.source === "linkedin") return this.posts.map((post) => ({ kind: "post", post }));
+  /**
+   * Feed tiles for a grid with `columns` columns. Home alternates whole rows:
+   * a row of YouTube videos, then a row of LinkedIn posts (each post is two
+   * columns wide). The LinkedIn page shows posts only.
+   */
+  entriesFor(columns: number): FeedEntry[] {
+    const perPostRow = Math.max(1, Math.floor(columns / 2));
+    if (this.source === "linkedin") {
+      return this.posts.map((post, i) => ({ kind: "post", post, rowStart: i % perPostRow === 0 }));
+    }
     const videos = this.visibleItems;
     const posts = this.source === "home" && !this.channel ? this.posts : [];
     if (!posts.length) return videos.map((item) => ({ kind: "video", item }));
-    const EVERY = 3;
+
     const out: FeedEntry[] = [];
+    let v = 0;
     let p = 0;
-    videos.forEach((item, i) => {
-      out.push({ kind: "video", item });
-      if ((i + 1) % EVERY === 0 && p < posts.length) out.push({ kind: "post", post: posts[p++] });
-    });
-    while (p < posts.length) out.push({ kind: "post", post: posts[p++] });
+    while (v < videos.length || p < posts.length) {
+      for (let c = 0; c < columns && v < videos.length; c++) {
+        out.push({ kind: "video", item: videos[v++], rowStart: c === 0 });
+      }
+      for (let c = 0; c < perPostRow && p < posts.length; c++) {
+        out.push({ kind: "post", post: posts[p++], rowStart: c === 0 });
+      }
+    }
     return out;
+  }
+
+  get entries(): FeedEntry[] {
+    return this.entriesFor(3);
   }
 
   openPost(post: Post) {

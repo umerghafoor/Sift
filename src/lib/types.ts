@@ -80,7 +80,10 @@ export interface Post {
 }
 
 /** One tile on a feed: a YouTube video or a LinkedIn post. */
-export type FeedEntry = { kind: "video"; item: FeedItem } | { kind: "post"; post: Post };
+/** `rowStart` forces the tile onto a new grid row. */
+export type FeedEntry =
+  | { kind: "video"; item: FeedItem; rowStart?: boolean }
+  | { kind: "post"; post: Post; rowStart?: boolean };
 
 export type Site = "youtube" | "gpt" | "linkedin";
 export type FeedSource = "home" | "subscriptions" | "history" | "watch_later";

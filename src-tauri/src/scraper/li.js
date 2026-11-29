@@ -88,7 +88,15 @@
       .join("\n\n")
       .replace(/\n{3,}/g, "\n\n");
 
-    const avatarImg = node.querySelector(view("feed-actor-image") + " img");
+    // Author picture: person photo or company/group logo (often lazy-loaded,
+    // so check srcset too). Skip the viewer's own tiny avatar in the comment box.
+    const isPic = (u) => /^https:/.test(u) && /(profile-displayphoto|company-logo|logo|profile-framedphoto)/.test(u);
+    const avatarCandidates = [
+      ...node.querySelectorAll(view("feed-actor-image") + " img"),
+      ...[...node.querySelectorAll("img")].filter((i) => i.closest(view("feed-actor")) || i.closest(view("feed-actor-image"))),
+      ...[...node.querySelectorAll("img")].filter((i) => !i.closest('[data-view-name="image"]') && !i.closest(view("feed-header-actor-image"))),
+    ];
+    const avatar = avatarCandidates.map(bestSrc).find(isPic) || "";
     const images = [...node.querySelectorAll(view("feed-update-image") + " img")]
       .map(bestSrc)
       .filter((u) => /^https:/.test(u));
@@ -103,7 +111,7 @@
       id: hashId(author + "|" + text.slice(0, 200) + "|" + (images[0] || "")),
       author,
       headline,
-      avatar: avatarImg && /^https:/.test(avatarImg.src) ? avatarImg.src : "",
+      avatar,
       text,
       images: [...new Set(images)].slice(0, 6),
       hasVideo,
@@ -125,6 +133,17 @@
 
       const max = p.maxItems || 40;
       const posts = new Map();
+
+      // Expand truncated post text ("… more") before reading it.
+      const expandText = () => {
+        for (const b of document.querySelectorAll(POST + " button")) {
+          if (!b.__ytvClicked && /^…\s*more$/i.test((b.innerText || "").trim())) {
+            b.__ytvClicked = true;
+            b.click();
+          }
+        }
+      };
+
       const collect = () => {
         for (const node of document.querySelectorAll(POST)) {
           if (node.__ytvSeen) continue;
@@ -134,26 +153,57 @@
             if ((node.innerText || "").length > 200) node.__ytvSeen = true;
             continue;
           }
-          node.__ytvSeen = true;
-          if (!posts.has(post.id)) posts.set(post.id, post);
+          // Pictures load lazily: re-read a post a few times until it has one.
+          node.__ytvTries = (node.__ytvTries || 0) + 1;
+          if (post.avatar || node.__ytvTries >= 4) node.__ytvSeen = true;
+          const prev = posts.get(post.id);
+          if (!prev || (!prev.avatar && post.avatar)) posts.set(post.id, post);
         }
+      };
+
+      // LinkedIn scrolls an inner panel, not the document.
+      const scroller = () => {
+        let el = document.querySelector(POST);
+        while (el && el !== document.body) {
+          const st = getComputedStyle(el);
+          if (/(auto|scroll)/.test(st.overflowY) && el.scrollHeight > el.clientHeight + 10) return el;
+          el = el.parentElement;
+        }
+        return document.scrollingElement || document.documentElement;
+      };
+
+      // The feed's own "Show more" button (outside any post) loads older posts.
+      const loadMore = () => {
+        const btn = [...document.querySelectorAll("button")].find(
+          (b) => /^show more( feed updates)?$/i.test((b.innerText || "").trim()) && !b.closest(POST)
+        );
+        if (btn) btn.click();
+        return !!btn;
       };
 
       let stagnant = 0;
       let last = -1;
-      for (let i = 0; i < 30 && posts.size < max && stagnant < 4; i++) {
+      for (let i = 0; i < 40 && posts.size < max && stagnant < 5; i++) {
+        expandText();
+        await sleep(300);
         collect();
-        window.scrollTo(0, document.documentElement.scrollHeight);
-        await sleep(1500);
+        const sc = scroller();
+        sc.scrollTop = sc.scrollHeight;
+        const lastPost = [...document.querySelectorAll(POST)].pop();
+        if (lastPost) lastPost.scrollIntoView({ block: "end" });
+        loadMore();
+        await sleep(1600);
         if (posts.size === last) stagnant++;
         else {
           stagnant = 0;
           last = posts.size;
         }
-        progress(jobId, `collected ${posts.size} posts`);
+        progress(jobId, `collected ${posts.size} posts (${document.querySelectorAll(POST).length} on page)`);
       }
+      expandText();
+      await sleep(300);
       collect();
-      window.scrollTo(0, 0);
+      scroller().scrollTop = 0;
       report(jobId, true, { posts: [...posts.values()].slice(0, max), loggedIn: true });
     } catch (e) {
       report(jobId, false, String((e && e.message) || e));

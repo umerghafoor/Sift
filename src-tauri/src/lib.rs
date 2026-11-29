@@ -62,16 +62,17 @@ fn selftest(app: tauri::AppHandle, mode: String) {
                     settings.get("gpt_enabled")
                 );
             }
-            "linkedin" => match scraper::fetch_linkedin(&app, &jobs, 20).await {
+            "linkedin" => match scraper::fetch_linkedin(&app, &jobs, 40).await {
                 Ok(s) => {
                     log::info!("selftest: {} posts, logged_in={}", s.posts.len(), s.logged_in);
                     for p in s.posts.iter().take(4) {
                         log::info!(
-                            "selftest: {} | {} | imgs={} video={} | {:?}",
+                            "selftest: {} | {} | imgs={} video={} avatar={} | {:?}",
                             p.author,
                             p.published,
                             p.images.len(),
                             p.has_video,
+                            p.avatar.chars().take(70).collect::<String>(),
                             p.text.chars().take(60).collect::<String>()
                         );
                     }

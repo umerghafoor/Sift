@@ -6,8 +6,9 @@
     onopen: (item: FeedItem) => void;
     compact?: boolean;
     index?: number;
+    rowStart?: boolean;
   }
-  let { item, onopen, compact = false, index = 0 }: Props = $props();
+  let { item, onopen, compact = false, index = 0, rowStart = false }: Props = $props();
 
   const progress = $derived(
     item.durationSecs > 0 ? Math.min(1, item.watchedSecs / item.durationSecs) : 0
@@ -20,7 +21,7 @@
 
 <button
   class="card clay-grow"
-  style="--grow-delay: {Math.min(index, 12) * 35}ms"
+  style="--grow-delay: {Math.min(index, 12) * 35}ms{rowStart ? '; grid-column-start: 1' : ''}"
   class:compact class:rejected={item.keep === false} onclick={() => onopen(item)}>
   <div class="thumb">
     <img {src} alt="" loading="lazy" decoding="async" draggable="false" onerror={() => (fallback = true)} />

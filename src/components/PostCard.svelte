@@ -6,16 +6,35 @@
     post: Post;
     onopen: (post: Post) => void;
     index?: number;
+    /** Two thumbnails wide: image left, text right. */
+    wide?: boolean;
+    rowStart?: boolean;
   }
-  let { post, onopen, index = 0 }: Props = $props();
+  let { post, onopen, index = 0, wide = false, rowStart = false }: Props = $props();
 
   const image = $derived(post.images[0] || post.poster);
+  let avatarFailed = $state(false);
 </script>
 
-<button class="card clay-grow" style="--grow-delay: {Math.min(index, 12) * 35}ms" onclick={() => onopen(post)}>
+<button
+  class="card clay-grow"
+  class:wide
+  class:has-image={!!image}
+  style="--grow-delay: {Math.min(index, 12) * 35}ms{rowStart ? '; grid-column-start: 1' : ''}"
+  onclick={() => onopen(post)}
+>
   <div class="who">
-    {#if post.avatar}
-      <img class="avatar" src={post.avatar} alt="" loading="lazy" decoding="async" draggable="false" />
+    {#if post.avatar && !avatarFailed}
+      <img
+        class="avatar"
+        src={post.avatar}
+        alt=""
+        loading="lazy"
+        decoding="async"
+        draggable="false"
+        referrerpolicy="no-referrer"
+        onerror={() => (avatarFailed = true)}
+      />
     {:else}
       <span class="avatar blank">{post.author.slice(0, 1)}</span>
     {/if}
@@ -28,13 +47,13 @@
 
   {#if image}
     <div class="thumb">
-      <img src={image} alt="" loading="lazy" decoding="async" draggable="false" />
+      <img src={image} alt="" loading="lazy" decoding="async" draggable="false" referrerpolicy="no-referrer" />
       {#if post.hasVideo}<span class="play"><Icon name="play" size={40} /></span>{/if}
     </div>
   {/if}
 
   {#if post.text}
-    <p class="text" class:long={!image}>{post.text}</p>
+    <p class="text" class:long={!image || wide}>{post.text}</p>
   {/if}
 </button>
 
@@ -42,8 +61,10 @@
   .card {
     content-visibility: auto;
     contain-intrinsic-size: auto 330px;
-    display: flex;
-    flex-direction: column;
+    display: grid;
+    grid-template-columns: 1fr;
+    grid-template-areas: "who" "media" "text";
+    align-content: start;
     gap: 10px;
     padding: 14px;
     background: var(--surface-solid);
@@ -53,11 +74,22 @@
     color: var(--text);
     font-weight: 400;
   }
+  /* Two thumbnails wide. With an image: picture left, author + text right. */
+  .card.wide {
+    grid-column-end: span 2;
+  }
+  .card.wide.has-image {
+    grid-template-columns: 1fr 1fr;
+    grid-template-areas: "media who" "media text";
+    grid-template-rows: auto 1fr;
+    column-gap: 18px;
+  }
   .card:active:not(:disabled) {
     background: var(--surface-2);
     transform: scale(0.98);
   }
   .who {
+    grid-area: who;
     display: flex;
     align-items: center;
     gap: 10px;
@@ -99,11 +131,13 @@
     flex: none;
   }
   .thumb {
+    grid-area: media;
     position: relative;
     aspect-ratio: 16 / 9;
     border-radius: calc(var(--radius) - 4px);
     overflow: hidden;
     background: var(--surface-2);
+    align-self: start;
   }
   .thumb img {
     width: 100%;
@@ -118,6 +152,7 @@
     place-items: center;
   }
   .text {
+    grid-area: text;
     margin: 0;
     font-size: 14px;
     line-height: 1.45;
@@ -129,7 +164,7 @@
     overflow: hidden;
   }
   .text.long {
-    -webkit-line-clamp: 9;
-    line-clamp: 9;
+    -webkit-line-clamp: 7;
+    line-clamp: 7;
   }
 </style>
