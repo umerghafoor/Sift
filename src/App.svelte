@@ -1,6 +1,7 @@
 <script lang="ts">
   import { onMount } from "svelte";
   import { fullscreen } from "./lib/fullscreen.svelte";
+  import { installSquish } from "./lib/squish";
   import { store } from "./lib/store.svelte";
   import Connections from "./components/Connections.svelte";
   import Drawer from "./components/Drawer.svelte";
@@ -24,6 +25,7 @@
   onMount(() => {
     void store.init();
     void fullscreen.sync();
+    return installSquish();
   });
 </script>
 
@@ -78,7 +80,7 @@
   {/if}
 
   {#if store.toast}
-    <div class="toast" class:error={store.toast.error} role="status">{store.toast.text}</div>
+    <div class="toast clay-grow" class:error={store.toast.error} role="status">{store.toast.text}</div>
   {/if}
 </div>
 

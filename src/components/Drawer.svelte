@@ -93,16 +93,15 @@
 </aside>
 
 <style>
-  /* Width snaps (one reflow); the panel itself slides on the compositor. */
+  /* The feed eases to its new width while the panel slides in. */
   .drawer {
     flex: none;
     width: 0;
     overflow: hidden;
-    transition: width 0s 0.24s;
+    transition: width 0.34s cubic-bezier(0.22, 0.61, 0.36, 1);
   }
   .drawer.open {
     width: 324px;
-    transition: none;
   }
   /* Narrow window: slide over the feed instead of squeezing it. */
   @media (max-width: 760px) {
@@ -215,6 +214,37 @@
   }
   .switch.on .knob {
     transform: translateX(24px);
+  }
+  /* Each section grows in like clay every time the menu opens. */
+  .drawer.open .inner > :global(*) {
+    animation: clay-grow 0.5s cubic-bezier(0.3, 1.2, 0.5, 1) backwards;
+  }
+  .drawer.open .inner > :global(:nth-child(2)) {
+    animation-delay: 40ms;
+  }
+  .drawer.open .inner > :global(:nth-child(3)) {
+    animation-delay: 80ms;
+  }
+  .drawer.open .inner > :global(:nth-child(4)) {
+    animation-delay: 120ms;
+  }
+  .drawer.open .inner > :global(:nth-child(5)) {
+    animation-delay: 160ms;
+  }
+  .drawer.open .inner > :global(:nth-child(6)) {
+    animation-delay: 200ms;
+  }
+  .drawer.open .inner > :global(:nth-child(7)) {
+    animation-delay: 240ms;
+  }
+  .drawer.open .inner > :global(:nth-child(8)) {
+    animation-delay: 280ms;
+  }
+  .drawer.open .inner > :global(:nth-child(9)) {
+    animation-delay: 320ms;
+  }
+  .drawer.open .inner > :global(:nth-child(10)) {
+    animation-delay: 360ms;
   }
   .label {
     margin: 14px 16px 2px;

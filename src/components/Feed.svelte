@@ -35,7 +35,8 @@
   // Column edges, used to place static rounded "corner caps" at the viewport
   // edges so cut-off cards look rounded without any per-frame repaint.
   let cols = $state<{ left: number; width: number }[]>([]);
-  const CAP = 30; // matches --radius on thumbnails
+  const CAP = 30;
+  let resizing = $state(false); // matches --radius on thumbnails
   let fingerY: number | null = null;
   let prevTop = 0;
   let frame = 0;
@@ -107,12 +108,27 @@
       viewH = scroller.clientHeight || 1;
     };
     measure();
+    // Rebuild rows once the resize settles, not on every animation frame.
+    let settle: ReturnType<typeof setTimeout> | undefined;
+    let first = true;
     const ro = new ResizeObserver(() => {
       measure();
-      buildRows();
+      if (first) {
+        first = false;
+        return;
+      }
+      resizing = true;
+      clearTimeout(settle);
+      settle = setTimeout(() => {
+        buildRows();
+        resizing = false;
+      }, 120);
     });
     ro.observe(scroller);
-    return () => ro.disconnect();
+    return () => {
+      clearTimeout(settle);
+      ro.disconnect();
+    };
   });
 
   // Rubber band: resistance grows the further you pull (iOS-style curve).
@@ -212,10 +228,10 @@
   {/if}
 
   {#each cols as c, i (i)}
-    <span class="cap tl" style="left: {c.left}px"></span>
-    <span class="cap tr" style="left: {c.left + c.width - CAP}px"></span>
-    <span class="cap bl" style="left: {c.left}px"></span>
-    <span class="cap br" style="left: {c.left + c.width - CAP}px"></span>
+    <span class:hidden={resizing} class="cap tl" style="left: {c.left}px"></span>
+    <span class:hidden={resizing} class="cap tr" style="left: {c.left + c.width - CAP}px"></span>
+    <span class:hidden={resizing} class="cap bl" style="left: {c.left}px"></span>
+    <span class:hidden={resizing} class="cap br" style="left: {c.left + c.width - CAP}px"></span>
   {/each}
 
   <section
@@ -242,8 +258,8 @@
         </div>
       {:else}
         <div class="grid" bind:this={grid}>
-          {#each store.items as item (item.id)}
-            <VideoCard {item} onopen={(i) => store.open(i)} />
+          {#each store.items as item, i (item.id)}
+            <VideoCard {item} index={i} onopen={(it) => store.open(it)} />
           {/each}
         </div>
       {/if}
@@ -285,6 +301,9 @@
     overflow: hidden;
     pointer-events: none;
     transform: translateZ(0);
+  }
+  .cap.hidden {
+    visibility: hidden;
   }
   .cap::before {
     content: "";

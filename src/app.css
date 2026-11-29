@@ -60,7 +60,57 @@ button {
   box-shadow: var(--clay-sm);
   cursor: pointer;
   touch-action: manipulation;
-  transition: transform 0.1s, box-shadow 0.15s, background 0.15s;
+  transform: var(--btn-deform, none);
+  transition:
+    transform 0.5s cubic-bezier(0.3, 1.7, 0.5, 1),
+    box-shadow 0.15s,
+    background 0.15s;
+}
+
+/* Clay icons: deform under the finger, jiggle back on release (see lib/squish.ts). */
+button .ic {
+  transform: var(--ic-deform, none);
+  transform-origin: 50% 70%;
+  transition: transform 0.55s cubic-bezier(0.3, 1.9, 0.45, 1);
+}
+
+button.squishing,
+button.squishing .ic {
+  transition-duration: 0.07s;
+  transition-timing-function: ease-out;
+}
+
+/* Sections grow in like soft clay. */
+@keyframes clay-grow {
+  0% {
+    opacity: 0;
+    transform: scale(0.88, 0.8);
+  }
+  55% {
+    opacity: 1;
+    transform: scale(1.03, 1.05);
+  }
+  78% {
+    transform: scale(0.99, 0.98);
+  }
+  100% {
+    transform: none;
+  }
+}
+
+.clay-grow {
+  animation: clay-grow 0.5s cubic-bezier(0.3, 1.2, 0.5, 1) backwards;
+  animation-delay: var(--grow-delay, 0s);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .clay-grow {
+    animation: none;
+  }
+  button,
+  button .ic {
+    transition: none;
+  }
 }
 
 button:active:not(:disabled),
@@ -68,10 +118,6 @@ button.on {
   box-shadow: var(--clay-in);
   background: var(--accent-soft);
   color: var(--accent);
-}
-
-button:active:not(:disabled) {
-  transform: scale(0.97);
 }
 
 button:disabled {

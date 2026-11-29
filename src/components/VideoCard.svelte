@@ -5,8 +5,9 @@
     item: FeedItem;
     onopen: (item: FeedItem) => void;
     compact?: boolean;
+    index?: number;
   }
-  let { item, onopen, compact = false }: Props = $props();
+  let { item, onopen, compact = false, index = 0 }: Props = $props();
 
   const progress = $derived(
     item.durationSecs > 0 ? Math.min(1, item.watchedSecs / item.durationSecs) : 0
@@ -17,7 +18,10 @@
   const src = $derived(fallback ? `https://i.ytimg.com/vi/${item.id}/hqdefault.jpg` : item.thumbnail);
 </script>
 
-<button class="card" class:compact class:rejected={item.keep === false} onclick={() => onopen(item)}>
+<button
+  class="card clay-grow"
+  style="--grow-delay: {Math.min(index, 12) * 35}ms"
+  class:compact class:rejected={item.keep === false} onclick={() => onopen(item)}>
   <div class="thumb">
     <img {src} alt="" loading="lazy" decoding="async" draggable="false" onerror={() => (fallback = true)} />
     {#if item.durationText}<span class="dur">{item.durationText}</span>{/if}
@@ -77,18 +81,21 @@
   }
   .dur {
     position: absolute;
-    right: 8px;
-    bottom: 8px;
-    background: #000c;
-    padding: 2px 8px;
-    border-radius: 8px;
+    right: 14px;
+    bottom: 12px;
+    background: rgba(20, 26, 38, 0.78);
+    color: #fff;
+    padding: 2px 9px;
+    border-radius: 10px;
+    corner-shape: squircle;
     font-size: 14px;
     font-weight: 600;
+    font-variant-numeric: tabular-nums;
   }
   .score {
     position: absolute;
-    left: 8px;
-    top: 8px;
+    left: 12px;
+    top: 12px;
     background: var(--good);
     color: #fff;
     font-weight: 700;

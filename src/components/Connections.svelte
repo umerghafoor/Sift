@@ -56,7 +56,7 @@
   {#each visible as site (site.id)}
     {@const s = status[site.id]}
     {@const st = siteState(s)}
-    <div class="card">
+    <div class="card clay-grow" style="--grow-delay: {visible.indexOf(site) * 70}ms">
       <div class="site">
         <Icon name={site.icon} size={40} />
         <h2>{site.name}</h2>
