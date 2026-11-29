@@ -34,8 +34,6 @@
   interface Row {
     els: HTMLElement[];
     imgs: HTMLElement[];
-    top: number;
-    thumbH: number;
     center: number;
     x: number;
     shift: number;
@@ -94,12 +92,9 @@
       byTop.set(el.offsetTop, list);
     }
     for (const [top, els] of byTop) {
-      const thumb = els[0].querySelector<HTMLElement>(".thumb");
       rows.push({
         els,
         imgs: els.map((el) => el.querySelector<HTMLElement>(".thumb img")).filter((i): i is HTMLElement => !!i),
-        top,
-        thumbH: thumb?.offsetHeight ?? 0,
         center: top + els[0].offsetHeight / 2,
         x: 0,
         shift: 0,
@@ -241,17 +236,29 @@
 
   function centerThumbs() {
     if (!grid) return;
-    const top = scroller.scrollTop - grid.offsetTop;
+    // Measure live positions (cached layout goes stale when titles wrap etc.).
+    // Only rows roughly near the viewport are read; all reads happen before
+    // any writes so this never forces repeated layout.
+    const view = scroller.getBoundingClientRect();
+    const approxTop = scroller.scrollTop - grid.offsetTop;
+    const updates: [Row, number][] = [];
     for (const r of rows) {
-      const y = r.top + r.x - top;
-      const h = r.thumbH;
+      const near = r.center > approxTop - view.height && r.center < approxTop + 2 * view.height;
       let shift = 0;
-      if (h && y < viewH && y + h > 0) {
-        const cutTop = Math.max(0, -y);
-        const cutBottom = Math.max(0, y + h - viewH);
-        shift = Math.round((cutTop - cutBottom) / 2);
+      if (near) {
+        const thumb = r.els[0].querySelector<HTMLElement>(".thumb");
+        if (thumb) {
+          const b = thumb.getBoundingClientRect();
+          if (b.bottom > view.top && b.top < view.bottom) {
+            const cutTop = Math.max(0, view.top - b.top);
+            const cutBottom = Math.max(0, b.bottom - view.bottom);
+            shift = Math.round((cutTop - cutBottom) / 2);
+          }
+        }
       }
-      if (shift === r.shift) continue;
+      if (shift !== r.shift) updates.push([r, shift]);
+    }
+    for (const [r, shift] of updates) {
       r.shift = shift;
       const t = shift ? `0 ${shift}px` : "";
       for (const img of r.imgs) img.style.translate = t;
