@@ -335,6 +335,25 @@ class AppStore {
     return this.entriesFor(3);
   }
 
+  /** Ids known to be in Watch later (from the Home row or the Watch later page). */
+  get watchLaterIds(): Set<string> {
+    const list = this.source === "watch_later" ? this.items : this.watchLater;
+    return new Set(list.map((i) => i.id));
+  }
+
+  async setWatchLater(item: FeedItem, add: boolean): Promise<boolean> {
+    try {
+      await api.setWatchLater(item, add);
+      this.watchLater = (await api.getFeed("watch_later", false)).items;
+      if (this.source === "watch_later") await this.load();
+      this.notify(add ? "Saved to Watch later" : "Removed from Watch later");
+      return true;
+    } catch (e) {
+      this.notify(String(e), true);
+      return false;
+    }
+  }
+
   openPost(post: Post) {
     this.currentPost = post;
   }

@@ -8,7 +8,7 @@ use crate::{
     filter,
     models::{FeedItem, 
         FeedPayload, FeedSource, FilterSummary, Post, Preset, RefreshSummary, SiteStatus,
-        VideoDetails,
+        Video, VideoDetails,
     },
     scraper,
     webjob::{self, Site, WebJobs},
@@ -159,6 +159,33 @@ pub fn get_progress(db: State<'_, Db>, video_id: String) -> Result<f64> {
     db.get_progress(&video_id)
 }
 
+fn valid_video_id(id: &str) -> bool {
+    id.len() == 11
+        && id
+            .bytes()
+            .all(|b| b.is_ascii_alphanumeric() || b == b'-' || b == b'_')
+}
+
+/// Save a video to (or remove it from) Watch later on YouTube, then mirror it locally.
+#[tauri::command]
+pub async fn set_watch_later(
+    app: AppHandle,
+    db: State<'_, Db>,
+    jobs: State<'_, WebJobs>,
+    video: Video,
+    add: bool,
+) -> Result<()> {
+    if !valid_video_id(&video.id) {
+        return Err(AppError::msg("invalid video id"));
+    }
+    scraper::watch_later(&app, &jobs, &video.id, add).await?;
+    if add {
+        db.add_watch_later(&video)
+    } else {
+        db.remove_watch_later(&video.id)
+    }
+}
+
 #[tauri::command]
 pub async fn video_details(
     app: AppHandle,
@@ -166,11 +193,7 @@ pub async fn video_details(
     jobs: State<'_, WebJobs>,
     id: String,
 ) -> Result<VideoDetails> {
-    let valid = id.len() == 11
-        && id
-            .bytes()
-            .all(|b| b.is_ascii_alphanumeric() || b == b'-' || b == b'_');
-    if !valid {
+    if !valid_video_id(&id) {
         return Err(AppError::msg("invalid video id"));
     }
     let details = scraper::details(&app, &jobs, &id).await?;

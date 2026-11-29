@@ -88,6 +88,19 @@ pub async fn fetch_linkedin(
     Ok(serde_json::from_value(data)?)
 }
 
+/// Add or remove a video in the account's Watch later playlist.
+pub async fn watch_later(app: &AppHandle, jobs: &WebJobs, id: &str, add: bool) -> Result<()> {
+    jobs.run(
+        app,
+        Site::YouTube,
+        None,
+        json!({ "kind": "watchLater", "id": id, "add": add }),
+        Duration::from_secs(30),
+    )
+    .await?;
+    Ok(())
+}
+
 /// Full description and channel for one video, read from its watch page.
 pub async fn details(app: &AppHandle, jobs: &WebJobs, id: &str) -> Result<VideoDetails> {
     let url = format!("https://www.youtube.com/watch?v={id}");

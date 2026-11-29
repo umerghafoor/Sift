@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-set-watch-later"
+description = "Enables the set_watch_later command without any pre-configured scope."
+commands.allow = ["set_watch_later"]
+
+[[permission]]
+identifier = "deny-set-watch-later"
+description = "Denies the set_watch_later command without any pre-configured scope."
+commands.deny = ["set_watch_later"]

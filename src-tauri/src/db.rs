@@ -212,6 +212,31 @@ impl Db {
         self.conn.lock().unwrap_or_else(|p| p.into_inner())
     }
 
+    /// Put a video at the top of the local Watch later list.
+    pub fn add_watch_later(&self, video: &Video) -> Result<()> {
+        let mut conn = self.lock();
+        let tx = conn.transaction()?;
+        let ts = now();
+        write_videos(&tx, std::slice::from_ref(video), ts)?;
+        tx.execute(
+            "INSERT INTO feed_entries (source, video_id, rank, seen_at)
+             VALUES ('watch_later', ?1,
+                     (SELECT COALESCE(MIN(rank), 0) - 1 FROM feed_entries WHERE source = 'watch_later'), ?2)
+             ON CONFLICT(source, video_id) DO NOTHING",
+            params![video.id, ts],
+        )?;
+        tx.commit()?;
+        Ok(())
+    }
+
+    pub fn remove_watch_later(&self, video_id: &str) -> Result<()> {
+        self.lock().execute(
+            "DELETE FROM feed_entries WHERE source = 'watch_later' AND video_id = ?1",
+            params![video_id],
+        )?;
+        Ok(())
+    }
+
     /// Store videos (e.g. search results) without adding them to any feed.
     pub fn save_videos(&self, videos: &[Video]) -> Result<()> {
         let mut conn = self.lock();

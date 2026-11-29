@@ -96,6 +96,13 @@ fn selftest(app: tauri::AppHandle, mode: String) {
                 }
                 Err(e) => log::error!("selftest linkedin failed: {e}"),
             },
+            // wl:<id>: add to Watch later, then remove again (round trip test).
+            "wl" => {
+                let add = scraper::watch_later(&app, &jobs, arg, true).await;
+                log::info!("selftest: watch later add {arg}: {add:?}");
+                let remove = scraper::watch_later(&app, &jobs, arg, false).await;
+                log::info!("selftest: watch later remove {arg}: {remove:?}");
+            }
             "details" => match scraper::details(&app, &jobs, arg).await {
                 Ok(d) => log::info!(
                     "selftest: channel={} views={} published={} captions={} ({}) first={:?} description={:?}",
@@ -153,6 +160,7 @@ pub fn run() {
             commands::get_progress,
             commands::video_details,
             commands::search_youtube,
+            commands::set_watch_later,
             commands::get_posts,
             commands::refresh_linkedin,
             commands::open_post,

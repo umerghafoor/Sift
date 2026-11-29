@@ -36,6 +36,9 @@ export const openPost = (url: string) => invoke<void>("open_post", { url });
 
 export const searchYoutube = (query: string) => invoke<FeedItem[]>("search_youtube", { query });
 
+export const setWatchLater = (video: FeedItem, add: boolean) =>
+  invoke<void>("set_watch_later", { video, add });
+
 export const videoDetails = (id: string) => invoke<VideoDetails>("video_details", { id });
 
 export const saveProgress = (videoId: string, position: number, duration: number) =>

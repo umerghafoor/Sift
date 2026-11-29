@@ -221,6 +221,37 @@
         return report(jobId, true, { loggedIn: loggedIn(), detail: location.href });
       }
 
+      if (p.kind === "watchLater") {
+        // Same request YouTube's own "Save → Watch later" makes, signed with
+        // the logged-in session (SAPISIDHASH), from this youtube.com page.
+        const cfg = (k) => window.ytcfg && window.ytcfg.get && window.ytcfg.get(k);
+        await waitFor(() => cfg("INNERTUBE_CONTEXT"), 10000);
+        const m = document.cookie.match(/(?:^|;\s*)(?:SAPISID|__Secure-3PAPISID)=([^;]+)/);
+        if (!m) throw new Error("log in to YouTube (Accounts) to use Watch later");
+        const ts = Math.floor(Date.now() / 1000);
+        const digest = await crypto.subtle.digest("SHA-1", new TextEncoder().encode(`${ts} ${m[1]} https://www.youtube.com`));
+        const hex = [...new Uint8Array(digest)].map((b) => b.toString(16).padStart(2, "0")).join("");
+        const action = p.add
+          ? { addedVideoId: p.id, action: "ACTION_ADD_VIDEO" }
+          : { removedVideoId: p.id, action: "ACTION_REMOVE_VIDEO_BY_VIDEO_ID" };
+        const res = await origFetch("/youtubei/v1/browse/edit_playlist?prettyPrint=false", {
+          method: "POST",
+          credentials: "include",
+          headers: {
+            "Content-Type": "application/json",
+            Authorization: `SAPISIDHASH ${ts}_${hex}`,
+            "X-Origin": "https://www.youtube.com",
+            "X-Goog-AuthUser": String(cfg("SESSION_INDEX") || 0),
+          },
+          body: JSON.stringify({ context: cfg("INNERTUBE_CONTEXT"), playlistId: "WL", actions: [action] }),
+        });
+        const j = await res.json().catch(() => ({}));
+        if (!res.ok || (j.status && j.status !== "STATUS_SUCCEEDED")) {
+          throw new Error(`YouTube refused (${res.status} ${j.status || (j.error && j.error.message) || ""})`);
+        }
+        return report(jobId, true, { ok: true });
+      }
+
       if (p.kind === "details") {
         // Runs on the video's watch page (Rust navigates there first).
         const mp = await waitFor(() => {

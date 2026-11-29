@@ -1,5 +1,6 @@
 <script lang="ts">
   import * as api from "../lib/api";
+  import { store } from "../lib/store.svelte";
   import type { FeedItem, VideoDetails } from "../lib/types";
   import Icon from "./Icon.svelte";
 
@@ -8,6 +9,19 @@
   let details = $state<VideoDetails | null>(null);
   let failed = $state(false);
   let big = $state(true);
+  let saved = $state(false);
+  let saving = $state(false);
+
+  $effect(() => {
+    saved = store.watchLaterIds.has(item.id);
+  });
+
+  async function toggleSaved() {
+    saving = true;
+    const want = !saved;
+    if (await store.setWatchLater(item, want)) saved = want;
+    saving = false;
+  }
 
   $effect(() => {
     const id = item.id;
@@ -64,6 +78,10 @@
     </div>
 
     <div class="actions">
+      <button class="later" class:on={saved} disabled={saving} onclick={toggleSaved}>
+        <Icon name={saved ? "check" : "watchLater"} size={30} />
+        <span>{saving ? "Saving…" : saved ? "In Watch later" : "Watch later"}</span>
+      </button>
       <button class="primary play" onclick={onplay}>
         <Icon name="play" size={30} />
         <span>{progress > 0.02 && progress < 0.97 ? "Resume" : "Play"}</span>
@@ -185,6 +203,10 @@
     display: flex;
     padding: 12px 24px 20px;
   }
+  .actions {
+    gap: 12px;
+  }
+  .later,
   .play {
     flex: 1;
     height: 64px;

@@ -23,6 +23,7 @@
     "allow-get-progress",
     "allow-video-details",
     "allow-search-youtube",
+    "allow-set-watch-later",
     "allow-get-posts",
     "allow-refresh-linkedin",
     "allow-open-post"
