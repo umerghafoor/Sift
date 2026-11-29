@@ -113,7 +113,7 @@ function grainBuffer(a: AudioContext): AudioBuffer {
   for (let i = 0; i < len; i++) {
     // Short random bursts (graphite catching paper fibres) over a soft bed.
     // Slow strokes: few bursts, each lasting ~60ms.
-    if (Math.random() < 0.00035) env = 0.6 + Math.random() * 0.4;
+    if (Math.random() < 0.0002) env = 0.6 + Math.random() * 0.4;
     env *= 0.99965;
     const grain = 0.25 + env;
     d[i] = (Math.random() * 2 - 1) * grain;
@@ -125,7 +125,7 @@ function startScratch(a: AudioContext) {
   const src = a.createBufferSource();
   src.buffer = grainBuffer(a);
   src.loop = true;
-  src.playbackRate.value = 0.55;
+  src.playbackRate.value = 0.3;
   const hp = a.createBiquadFilter();
   hp.type = "highpass";
   hp.frequency.value = 900;
@@ -154,9 +154,9 @@ export function scratch(speed: number) {
   if (!scratchSrc) startScratch(a);
   const s = Math.min(1, speed / 3);
   const t = a.currentTime;
-  scratchGain!.gain.setTargetAtTime(0.18 + 0.32 * s, t, 0.03);
-  scratchFilter!.frequency.setTargetAtTime(2200 + 1400 * s, t, 0.08);
-  scratchSrc!.playbackRate.setTargetAtTime(0.45 + 0.3 * s, t, 0.08);
+  scratchGain!.gain.setTargetAtTime(0.05 + 0.09 * s, t, 0.05);
+  scratchFilter!.frequency.setTargetAtTime(1800 + 800 * s, t, 0.12);
+  scratchSrc!.playbackRate.setTargetAtTime(0.28 + 0.14 * s, t, 0.12);
   clearTimeout(scratchIdle);
   clearTimeout(scratchStop);
   // Lift the pencil when scrolling pauses; free the nodes a bit later.
