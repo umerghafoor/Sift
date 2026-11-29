@@ -1,16 +1,25 @@
 import { listen } from "@tauri-apps/api/event";
 import * as api from "./api";
-import type { FeedEntry, FeedItem, FeedSource, Post, Preset, Stats, View } from "./types";
+import type { FeedEntry, FeedItem, Post, Preset, Source, Stats, View } from "./types";
 
-export const SOURCES: { id: FeedSource; label: string; icon: "home" | "subscriptions" | "history" | "watchLater" }[] = [
+type SourceIcon = "home" | "subscriptions" | "history" | "watchLater" | "linkedin";
+
+const YT_SOURCES: { id: Source; label: string; icon: SourceIcon }[] = [
   { id: "home", label: "Home", icon: "home" },
   { id: "subscriptions", label: "Subscriptions", icon: "subscriptions" },
   { id: "history", label: "History", icon: "history" },
   { id: "watch_later", label: "Watch later", icon: "watchLater" },
 ];
+const LINKEDIN_SOURCE = { id: "linkedin" as Source, label: "LinkedIn", icon: "linkedin" as SourceIcon };
+
+/** Library pages; LinkedIn appears once it is switched on. */
+export function sourcesFor(linkedin: boolean) {
+  return linkedin ? [...YT_SOURCES, LINKEDIN_SOURCE] : YT_SOURCES;
+}
+export const SOURCES = [...YT_SOURCES, LINKEDIN_SOURCE];
 
 /** Discovery feeds go through the AI filter; personal lists are shown as-is. */
-export const isFiltered = (s: FeedSource) => s === "home" || s === "subscriptions";
+export const isFiltered = (s: Source) => s === "home" || s === "subscriptions";
 
 class AppStore {
   view = $state<View>("feed");
@@ -23,7 +32,7 @@ class AppStore {
   toast = $state<{ text: string; error: boolean } | null>(null);
   current = $state<FeedItem | null>(null);
   menuOpen = $state(false);
-  source = $state<FeedSource>("home");
+  source = $state<Source>("home");
   posts = $state.raw<Post[]>([]);
   linkedinEnabled = $state(false);
   currentPost = $state<Post | null>(null);
@@ -78,6 +87,12 @@ class AppStore {
 
   async load() {
     try {
+      if (this.source === "linkedin") {
+        this.items = [];
+        this.posts = await api.getPosts();
+        this.stats = { total: this.posts.length, kept: this.posts.length, pending: 0 };
+        return;
+      }
       const payload = await api.getFeed(this.source, this.gptEnabled && isFiltered(this.source) && !this.showAll);
       this.items = payload.items;
       this.stats = payload.stats;
@@ -97,6 +112,12 @@ class AppStore {
     if (this.busy) return;
     try {
       this.busy = "scraping";
+      if (this.source === "linkedin") {
+        const n = await api.refreshLinkedIn();
+        await this.load();
+        this.notify(`${n} LinkedIn posts`);
+        return;
+      }
       // Home also pulls LinkedIn (its own hidden window, so both run at once).
       const linkedin =
         this.source === "home" && this.linkedinEnabled ? api.refreshLinkedIn().catch((e) => e) : null;
@@ -135,7 +156,7 @@ class AppStore {
     }
   }
 
-  async setSource(source: FeedSource) {
+  async setSource(source: Source) {
     this.view = "feed";
     if (source === this.source) return;
     this.source = source;
@@ -157,19 +178,20 @@ class AppStore {
   }
 
   /** Feed tiles: on Home, LinkedIn posts are spread evenly among the videos. */
+  /** Feed tiles. Home: a LinkedIn post after every few videos, from the top. */
   get entries(): FeedEntry[] {
+    if (this.source === "linkedin") return this.posts.map((post) => ({ kind: "post", post }));
     const videos = this.visibleItems;
     const posts = this.source === "home" && !this.channel ? this.posts : [];
     if (!posts.length) return videos.map((item) => ({ kind: "video", item }));
+    const EVERY = 3;
     const out: FeedEntry[] = [];
-    const total = videos.length + posts.length;
-    let v = 0;
     let p = 0;
-    for (let i = 0; i < total; i++) {
-      const wantPost = (p + 1) / posts.length <= (i + 1) / total;
-      if ((wantPost && p < posts.length) || v >= videos.length) out.push({ kind: "post", post: posts[p++] });
-      else out.push({ kind: "video", item: videos[v++] });
-    }
+    videos.forEach((item, i) => {
+      out.push({ kind: "video", item });
+      if ((i + 1) % EVERY === 0 && p < posts.length) out.push({ kind: "post", post: posts[p++] });
+    });
+    while (p < posts.length) out.push({ kind: "post", post: posts[p++] });
     return out;
   }
 

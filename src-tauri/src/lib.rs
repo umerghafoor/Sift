@@ -51,6 +51,17 @@ fn selftest(app: tauri::AppHandle, mode: String) {
                     Err(e) => log::error!("selftest feed failed: {e}"),
                 }
             }
+            "dbinfo" => {
+                let db = app.state::<Db>();
+                let posts = db.posts(500).map(|p| p.len()).unwrap_or(0);
+                let settings = db.settings().unwrap_or_default();
+                log::info!(
+                    "selftest: posts={} linkedin_enabled={:?} gpt_enabled={:?}",
+                    posts,
+                    settings.get("linkedin_enabled"),
+                    settings.get("gpt_enabled")
+                );
+            }
             "linkedin" => match scraper::fetch_linkedin(&app, &jobs, 20).await {
                 Ok(s) => {
                     log::info!("selftest: {} posts, logged_in={}", s.posts.len(), s.logged_in);

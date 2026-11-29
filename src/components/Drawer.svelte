@@ -2,7 +2,7 @@
   import * as api from "../lib/api";
   import { fullscreen } from "../lib/fullscreen.svelte";
   import type { IconName } from "../lib/icons";
-  import { isFiltered, SOURCES, store } from "../lib/store.svelte";
+  import { isFiltered, sourcesFor, store } from "../lib/store.svelte";
   import type { Preset, View } from "../lib/types";
   import Icon from "./Icon.svelte";
 
@@ -43,7 +43,7 @@
 
     <div class="label">Library</div>
     <div class="group">
-      {#each SOURCES as s (s.id)}
+      {#each sourcesFor(store.linkedinEnabled) as s (s.id)}
         <button
           class:on={store.view === "feed" && store.source === s.id}
           onclick={() => {

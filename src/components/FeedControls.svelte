@@ -1,9 +1,9 @@
 <script lang="ts">
-  import { isFiltered, SOURCES, store } from "../lib/store.svelte";
+  import { isFiltered, sourcesFor, store } from "../lib/store.svelte";
   import Icon from "./Icon.svelte";
 </script>
 
-{#each SOURCES as s (s.id)}
+{#each sourcesFor(store.linkedinEnabled) as s (s.id)}
   <button
     class:on={store.source === s.id}
     onclick={() => store.setSource(s.id)}
