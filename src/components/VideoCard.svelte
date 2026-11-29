@@ -1,4 +1,7 @@
 <script lang="ts">
+  import { longpress } from "../lib/longpress";
+  import { pop } from "../lib/sound";
+  import { store } from "../lib/store.svelte";
   import type { FeedItem } from "../lib/types";
 
   interface Props {
@@ -22,7 +25,11 @@
 <button
   class="card clay-grow"
   style="--grow-delay: {Math.min(index, 12) * 35}ms{rowStart ? '; grid-column-start: 1' : ''}"
-  class:compact class:rejected={item.keep === false} onclick={() => onopen(item)}>
+  class:compact class:rejected={item.keep === false} onclick={() => onopen(item)}
+  use:longpress={() => {
+    pop();
+    store.peek = item;
+  }}>
   <div class="thumb">
     <img {src} alt="" loading="lazy" decoding="async" draggable="false" onerror={() => (fallback = true)} />
     {#if item.durationText}<span class="dur">{item.durationText}</span>{/if}

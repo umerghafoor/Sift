@@ -38,6 +38,8 @@ class AppStore {
   linkedinEnabled = $state(false);
   /** LinkedIn post shown in the popup reader (over the feed). */
   currentPost = $state<Post | null>(null);
+  /** Video shown in the long-press preview. */
+  peek = $state<FeedItem | null>(null);
   /** Bumped after each sync so the feed can jump back to the top. */
   syncSeq = $state(0);
   /** Search box text: filters the current list as you type. */

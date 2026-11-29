@@ -12,6 +12,7 @@
   import Icon from "./components/Icon.svelte";
   import Player from "./components/Player.svelte";
   import PostReader from "./components/PostReader.svelte";
+  import VideoPeek from "./components/VideoPeek.svelte";
 
   // Swipe left on the bar to make it bigger (with labels), right to shrink it.
   let bigBar = $state(readBigBar());
@@ -65,7 +66,8 @@
 
   function onKey(e: KeyboardEvent) {
     if (store.view === "player") return;
-    if (e.key === "Escape" && store.currentPost) {
+    if (e.key === "Escape" && (store.currentPost || store.peek)) {
+      store.peek = null;
       store.closePost();
       return;
     }
@@ -121,6 +123,18 @@
       <Feed />
     {/if}
   </main>
+
+  {#if store.peek && store.view !== "player"}
+    {@const item = store.peek}
+    <VideoPeek
+      {item}
+      onclose={() => (store.peek = null)}
+      onplay={() => {
+        store.peek = null;
+        store.open(item);
+      }}
+    />
+  {/if}
 
   {#if store.currentPost && store.view !== "player"}
     <PostReader post={store.currentPost} onclose={() => store.closePost()} />
