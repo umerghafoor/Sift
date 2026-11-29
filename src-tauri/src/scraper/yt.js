@@ -99,6 +99,9 @@
     }
   };
 
+
+  let transcriptJson = null;
+
   const origFetch = window.fetch;
   window.fetch = async function (...args) {
     const res = await origFetch.apply(this, args);
@@ -106,9 +109,84 @@
       const url = typeof args[0] === "string" ? args[0] : args[0]?.url || "";
       if (url.includes("/youtubei/v1/browse")) {
         res.clone().json().then(walk).catch(() => {});
+      } else if (url.includes("/youtubei/v1/get_transcript")) {
+        res.clone().json().then((j) => (transcriptJson = j)).catch(() => {});
       }
     } catch (_) {}
     return res;
+  };
+
+
+  const waitFor = async (fn, ms) => {
+    const end = Date.now() + ms;
+    for (;;) {
+      const v = fn();
+      if (v) return v;
+      if (Date.now() > end) return null;
+      await sleep(200);
+    }
+  };
+
+  // First value stored under `key` anywhere inside a JSON tree.
+  const findKey = (root, key) => {
+    const stack = [root];
+    while (stack.length) {
+      const node = stack.pop();
+      if (!node || typeof node !== "object") continue;
+      if (key in node) return node[key];
+      for (const k in node) stack.push(node[k]);
+    }
+    return undefined;
+  };
+
+  const toSeconds = (ts) =>
+    String(ts)
+      .trim()
+      .split(":")
+      .map(Number)
+      .reduce((a, b) => a * 60 + b, 0);
+
+  // Timed lines from the watch page's transcript panel. Opening the page's own
+  // panel makes YouTube's code request the transcript with whatever auth it
+  // needs; we read the response it gets (or the rendered rows as a fallback).
+  const fetchTranscript = async () => {
+    if (!findKey(window.ytInitialData, "getTranscriptEndpoint")) return [];
+    transcriptJson = null;
+    const panel = await waitFor(
+      () =>
+        document.querySelector(
+          'ytd-engagement-panel-section-list-renderer[target-id="engagement-panel-searchable-transcript"]'
+        ),
+      8000
+    );
+    if (panel) panel.setAttribute("visibility", "ENGAGEMENT_PANEL_VISIBILITY_EXPANDED");
+    const btn = document.querySelector("ytd-video-description-transcript-section-renderer button");
+    if (btn) btn.click();
+
+    const rows = () => document.querySelectorAll("ytd-transcript-segment-renderer");
+    await waitFor(() => transcriptJson || rows().length > 0, 12000);
+
+    if (transcriptJson) {
+      const segs = findKey(transcriptJson, "initialSegments") || [];
+      const cues = segs
+        .map((x) => x.transcriptSegmentRenderer)
+        .filter(Boolean)
+        .map((t) => ({
+          start: Number(t.startMs) / 1000,
+          end: Number(t.endMs) / 1000,
+          text: text(t.snippet).replace(/\s+/g, " ").trim(),
+        }))
+        .filter((c) => c.text);
+      if (cues.length) return cues;
+    }
+
+    const list = Array.from(rows()).map((r) => ({
+      start: toSeconds(r.querySelector(".segment-timestamp")?.textContent || "0"),
+      text: (r.querySelector(".segment-text")?.textContent || "").replace(/\s+/g, " ").trim(),
+    }));
+    return list
+      .map((c, i) => ({ ...c, end: list[i + 1] ? list[i + 1].start : c.start + 5 }))
+      .filter((c) => c.text);
   };
 
   const loggedIn = () => {
@@ -122,26 +200,20 @@
   const report = (jobId, ok, data) => invoke("bridge_report", { jobId, ok, data });
   const progress = (jobId, message) => invoke("bridge_progress", { jobId, message }).catch(() => {});
 
-  window.addEventListener("load", () => setTimeout(() => invoke("bridge_ready"), 800));
+  // This hidden window only reads data: never let a watch page make sound.
+  document.addEventListener(
+    "play",
+    (e) => {
+      const v = e.target;
+      if (v instanceof HTMLMediaElement) {
+        v.muted = true;
+        v.pause();
+      }
+    },
+    true
+  );
 
-  // Pull the JSON object assigned to `name` out of a watch page's HTML.
-  const extractObject = (html, name) => {
-    const at = html.indexOf(name);
-    if (at < 0) return null;
-    const start = html.indexOf("{", at);
-    let depth = 0;
-    let inStr = false;
-    for (let i = start; i < html.length; i++) {
-      const c = html[i];
-      if (inStr) {
-        if (c === "\\") i++;
-        else if (c === '"') inStr = false;
-      } else if (c === '"') inStr = true;
-      else if (c === "{") depth++;
-      else if (c === "}" && --depth === 0) return JSON.parse(html.slice(start, i + 1));
-    }
-    return null;
-  };
+  window.addEventListener("load", () => setTimeout(() => invoke("bridge_ready"), 800));
 
   window.__ytvRun = async (jobId, p) => {
     try {
@@ -150,16 +222,38 @@
       }
 
       if (p.kind === "details") {
-        const res = await origFetch("/watch?v=" + encodeURIComponent(p.id), { credentials: "include" });
-        const pr = extractObject(await res.text(), "ytInitialPlayerResponse =");
+        // Runs on the video's watch page (Rust navigates there first).
+        const mp = await waitFor(() => {
+          const m = document.querySelector("#movie_player");
+          return m && m.getPlayerResponse && m.getPlayerResponse() ? m : null;
+        }, 20000);
+        if (mp && mp.mute) mp.mute();
+        const pr = (mp && mp.getPlayerResponse()) || window.ytInitialPlayerResponse;
         if (!pr) throw new Error("video details not found");
         const d = pr.videoDetails || {};
         const mf = (pr.microformat && pr.microformat.playerMicroformatRenderer) || {};
+
+        try {
+          if (mp && mp.pauseVideo) mp.pauseVideo();
+        } catch (_) {}
+
+        let captions = [];
+        let captionLang = "";
+        try {
+          for (let i = 0; i < 25 && !window.ytInitialData; i++) await sleep(200);
+          captions = await fetchTranscript();
+          if (captions.length) captionLang = "Transcript";
+        } catch (_) {
+          captions = [];
+        }
+
         return report(jobId, true, {
           description: d.shortDescription || "",
           channel: d.author || "",
           views: d.viewCount ? Number(d.viewCount).toLocaleString() + " views" : "",
           published: (mf.publishDate || "").slice(0, 10),
+          captions,
+          captionLang,
         });
       }
 

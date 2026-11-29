@@ -53,11 +53,14 @@ fn selftest(app: tauri::AppHandle, mode: String) {
             }
             "details" => match scraper::details(&app, &jobs, arg).await {
                 Ok(d) => log::info!(
-                    "selftest: channel={} views={} published={} description={:?}",
+                    "selftest: channel={} views={} published={} captions={} ({}) first={:?} description={:?}",
                     d.channel,
                     d.views,
                     d.published,
-                    d.description.chars().take(160).collect::<String>()
+                    d.captions.len(),
+                    d.caption_lang,
+                    d.captions.first().map(|c| (c.start, c.text.clone())),
+                    d.description.chars().take(80).collect::<String>()
                 ),
                 Err(e) => log::error!("selftest details failed: {e}"),
             },

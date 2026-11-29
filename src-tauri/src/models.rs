@@ -131,6 +131,17 @@ pub struct VideoDetails {
     pub views: String,
     #[serde(default)]
     pub published: String,
+    #[serde(default)]
+    pub captions: Vec<Cue>,
+    #[serde(default)]
+    pub caption_lang: String,
+}
+
+#[derive(Debug, Clone, Default, Serialize, Deserialize)]
+pub struct Cue {
+    pub start: f64,
+    pub end: f64,
+    pub text: String,
 }
 
 #[derive(Debug, Clone, Serialize)]

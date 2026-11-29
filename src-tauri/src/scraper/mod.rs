@@ -39,8 +39,9 @@ pub async fn fetch_feed(
 
 /// Full description and channel for one video, read from its watch page.
 pub async fn details(app: &AppHandle, jobs: &WebJobs, id: &str) -> Result<VideoDetails> {
+    let url = format!("https://www.youtube.com/watch?v={id}");
     let data = jobs
-        .run(app, Site::YouTube, None, json!({ "kind": "details", "id": id }), Duration::from_secs(30))
+        .run(app, Site::YouTube, Some(&url), json!({ "kind": "details", "id": id }), Duration::from_secs(45))
         .await?;
     Ok(serde_json::from_value(data)?)
 }

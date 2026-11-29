@@ -78,6 +78,38 @@
   });
 
   const description = $derived(details?.description || item.description);
+
+  // Subtitles shown in their own strip between the video and the progress bar.
+  function readSubsPref(): boolean {
+    try {
+      return localStorage.getItem("ytv.subs") !== "0";
+    } catch {
+      return true;
+    }
+  }
+  let showSubs = $state(readSubsPref());
+  const cues = $derived(details?.captions ?? []);
+  const hasSubs = $derived(cues.length > 0);
+  const cue = $derived.by(() => {
+    if (!showSubs || !hasSubs) return "";
+    const t = shownTime;
+    let lo = 0;
+    let hi = cues.length - 1;
+    while (lo <= hi) {
+      const mid = (lo + hi) >> 1;
+      if (cues[mid].start <= t) lo = mid + 1;
+      else hi = mid - 1;
+    }
+    const c = cues[hi];
+    return c && t < c.end ? c.text : "";
+  });
+
+  function toggleSubs() {
+    showSubs = !showSubs;
+    try {
+      localStorage.setItem("ytv.subs", showSubs ? "1" : "0");
+    } catch {}
+  }
   const meta = $derived(
     [details?.channel || item.channel, details?.views || item.views, details?.published || item.published]
       .filter(Boolean)
@@ -221,7 +253,13 @@
 
   function onStateChange(e: { data: number }) {
     playing = e.data === PlayerState.PLAYING || e.data === PlayerState.BUFFERING;
-    if (e.data === PlayerState.PLAYING) error = "";
+    if (e.data === PlayerState.PLAYING) {
+      error = "";
+      // Our own subtitle strip replaces YouTube's in-video captions.
+      try {
+        player.unloadModule?.("captions");
+      } catch {}
+    }
     if (e.data === PlayerState.ENDED) {
       persist(true);
       onnext();
@@ -327,6 +365,7 @@
             playsinline: 1,
             fs: 0,
             iv_load_policy: 3,
+            cc_load_policy: 0,
             autoplay: 1,
             start: startAt(item),
             origin: location.origin,
@@ -388,6 +427,10 @@
       {#if !ready && !error}<div class="notice soft">Loading player...</div>{/if}
     </div>
 
+    {#if showSubs && hasSubs}
+      <div class="subs" aria-live="polite">{cue}</div>
+    {/if}
+
     <div class="row progress">
       <span class="time">{formatTime(shownTime)}</span>
       <BigSlider
@@ -426,6 +469,15 @@
         <Icon name="back" size={34} />
       </button>
       <span class="spacer"></span>
+      <button
+        class:on={showSubs && hasSubs}
+        disabled={!hasSubs}
+        onclick={toggleSubs}
+        title={hasSubs ? `Subtitles (${details?.captionLang})` : "No subtitles"}
+        aria-label="Subtitles"
+      >
+        <Icon name="cc" size={34} />
+      </button>
       <button
         class:on={showInfo}
         onclick={() => (showInfo = !showInfo)}
@@ -578,8 +630,30 @@
     margin-top: 4px;
   }
   .stage,
-  .progress {
-    width: min(100%, calc((100vh - 190px) * 16 / 9));
+  .progress,
+  .subs {
+    width: min(100%, calc((100vh - 190px - var(--subs-h)) * 16 / 9));
+  }
+  .main {
+    --subs-h: 0px;
+  }
+  .main:has(.subs) {
+    --subs-h: 76px;
+  }
+  .subs {
+    flex: none;
+    min-height: 62px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    text-align: center;
+    padding: 6px 18px;
+    font-size: 20px;
+    font-weight: 600;
+    line-height: 1.3;
+    color: var(--text);
+    background: var(--surface-solid);
+    border-radius: var(--radius);
   }
   .stage {
     position: relative;
@@ -792,6 +866,21 @@
     transition: opacity 0.25s;
   }
   .immersive .info {
+    display: none;
+  }
+  .immersive .subs {
+    position: fixed;
+    left: 50%;
+    bottom: 110px;
+    transform: translateX(-50%);
+    width: min(90vw, 1100px);
+    z-index: 21;
+    background: rgba(0, 0, 0, 0.6);
+    color: #fff;
+    font-size: 26px;
+    min-height: 0;
+  }
+  .immersive .subs:empty {
     display: none;
   }
   .immersive .progress {

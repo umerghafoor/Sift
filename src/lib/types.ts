@@ -51,11 +51,19 @@ export interface SiteStatus {
   detail: string;
 }
 
+export interface Cue {
+  start: number;
+  end: number;
+  text: string;
+}
+
 export interface VideoDetails {
   description: string;
   channel: string;
   views: string;
   published: string;
+  captions: Cue[];
+  captionLang: string;
 }
 
 export type Site = "youtube" | "gpt";
