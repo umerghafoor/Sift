@@ -1,0 +1,55 @@
+export interface Video {
+  id: string;
+  title: string;
+  channel: string;
+  durationText: string;
+  durationSecs: number;
+  views: string;
+  published: string;
+  thumbnail: string;
+  description: string;
+}
+
+export interface FeedItem extends Video {
+  keep: boolean | null;
+  score: number | null;
+  reason: string | null;
+  watchedSecs: number;
+}
+
+export interface Preset {
+  id: number;
+  name: string;
+  prompt: string;
+}
+
+export interface Stats {
+  total: number;
+  kept: number;
+  pending: number;
+}
+
+export interface FeedPayload {
+  items: FeedItem[];
+  stats: Stats;
+  preset: Preset;
+}
+
+export interface RefreshSummary {
+  fetched: number;
+  loggedIn: boolean;
+}
+
+export interface FilterSummary {
+  judged: number;
+  kept: number;
+  remaining: number;
+}
+
+export interface SiteStatus {
+  loggedIn: boolean;
+  detail: string;
+}
+
+export type Site = "youtube" | "gpt";
+export type View = "feed" | "player" | "filters" | "connections";

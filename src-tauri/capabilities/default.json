@@ -1,0 +1,24 @@
+{
+  "$schema": "../gen/schemas/desktop-schema.json",
+  "identifier": "default",
+  "description": "Main UI window",
+  "windows": ["main"],
+  "permissions": [
+    "core:default",
+    "allow-get-feed",
+    "allow-refresh-feed",
+    "allow-run-filter",
+    "allow-list-presets",
+    "allow-save-preset",
+    "allow-delete-preset",
+    "allow-set-active-preset",
+    "allow-active-preset",
+    "allow-get-settings",
+    "allow-set-setting",
+    "allow-site-status",
+    "allow-show-site",
+    "allow-hide-site",
+    "allow-save-progress",
+    "allow-get-progress"
+  ]
+}

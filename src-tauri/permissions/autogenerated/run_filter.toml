@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-run-filter"
+description = "Enables the run_filter command without any pre-configured scope."
+commands.allow = ["run_filter"]
+
+[[permission]]
+identifier = "deny-run-filter"
+description = "Denies the run_filter command without any pre-configured scope."
+commands.deny = ["run_filter"]

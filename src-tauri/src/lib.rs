@@ -1,0 +1,97 @@
+mod commands;
+mod db;
+mod error;
+mod filter;
+mod gpt;
+mod models;
+mod scraper;
+mod webjob;
+
+use tauri::{Manager, WebviewUrl, WebviewWindowBuilder, WindowEvent};
+
+use crate::{
+    commands::FilterLock,
+    db::Db,
+    webjob::{Site, WebJobs, BROWSER_ARGS},
+};
+
+/// `YTV_SELFTEST=feed` scrapes the feed once, logs the result and exits.
+fn selftest(app: tauri::AppHandle, mode: String) {
+    tauri::async_runtime::spawn(async move {
+        let jobs = app.state::<WebJobs>();
+        match mode.as_str() {
+            "feed" => match scraper::fetch_feed(&app, &jobs, 40).await {
+                Ok(feed) => {
+                    log::info!("selftest: {} videos, logged_in={}", feed.videos.len(), feed.logged_in);
+                    for v in feed.videos.iter().take(5) {
+                        log::info!("selftest: {} | {} | {} | {}", v.id, v.title, v.channel, v.duration_text);
+                    }
+                }
+                Err(e) => log::error!("selftest feed failed: {e}"),
+            },
+            "status" => {
+                for site in [Site::YouTube, Site::Gpt] {
+                    match scraper::status(&app, &jobs, site).await {
+                        Ok(s) => log::info!("selftest: {:?} logged_in={} ({})", site, s.logged_in, s.detail),
+                        Err(e) => log::error!("selftest status {:?} failed: {e}", site),
+                    }
+                }
+            }
+            other => log::error!("unknown selftest '{other}'"),
+        }
+        app.exit(0);
+    });
+}
+
+#[cfg_attr(mobile, tauri::mobile_entry_point)]
+pub fn run() {
+    env_logger::Builder::from_env(env_logger::Env::default().default_filter_or("info")).init();
+
+    tauri::Builder::default()
+        .manage(WebJobs::default())
+        .manage(FilterLock::default())
+        .invoke_handler(tauri::generate_handler![
+            commands::get_feed,
+            commands::refresh_feed,
+            commands::run_filter,
+            commands::list_presets,
+            commands::save_preset,
+            commands::delete_preset,
+            commands::set_active_preset,
+            commands::active_preset,
+            commands::get_settings,
+            commands::set_setting,
+            commands::site_status,
+            commands::show_site,
+            commands::hide_site,
+            commands::save_progress,
+            commands::get_progress,
+            webjob::bridge_ready,
+            webjob::bridge_report,
+            webjob::bridge_progress,
+        ])
+        .setup(|app| {
+            let dir = app.path().app_data_dir()?;
+            std::fs::create_dir_all(&dir)?;
+            app.manage(Db::open(&dir.join("ytviewr.db"))?);
+
+            WebviewWindowBuilder::new(app, "main", WebviewUrl::App("index.html".into()))
+                .title("YT Viewr")
+                .inner_size(1280.0, 800.0)
+                .min_inner_size(600.0, 500.0)
+                .additional_browser_args(BROWSER_ARGS)
+                .build()?;
+
+            if let Ok(mode) = std::env::var("YTV_SELFTEST") {
+                selftest(app.handle().clone(), mode);
+            }
+            Ok(())
+        })
+        .on_window_event(|window, event| {
+            if window.label() == "main" && matches!(event, WindowEvent::Destroyed) {
+                window.app_handle().exit(0);
+            }
+        })
+        .run(tauri::generate_context!())
+        .expect("error while running YT Viewr");
+}

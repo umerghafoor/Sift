@@ -1,0 +1,43 @@
+use std::time::Duration;
+
+use serde::Deserialize;
+use serde_json::json;
+use tauri::AppHandle;
+
+use crate::{
+    error::Result,
+    models::{SiteStatus, Video},
+    webjob::{Site, WebJobs},
+};
+
+#[derive(Debug, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct FeedScrape {
+    #[serde(default)]
+    pub videos: Vec<Video>,
+    #[serde(default)]
+    pub logged_in: bool,
+}
+
+pub async fn fetch_feed(app: &AppHandle, jobs: &WebJobs, max_items: i64) -> Result<FeedScrape> {
+    let data = jobs
+        .run(
+            app,
+            Site::YouTube,
+            true,
+            json!({ "kind": "feed", "maxItems": max_items }),
+            Duration::from_secs(150),
+        )
+        .await?;
+    Ok(serde_json::from_value(data)?)
+}
+
+pub async fn status(app: &AppHandle, jobs: &WebJobs, site: Site) -> Result<SiteStatus> {
+    let data = jobs
+        .run(app, site, false, json!({ "kind": "status" }), Duration::from_secs(60))
+        .await?;
+    Ok(SiteStatus {
+        logged_in: data["loggedIn"].as_bool().unwrap_or(false),
+        detail: data["detail"].as_str().unwrap_or_default().to_string(),
+    })
+}

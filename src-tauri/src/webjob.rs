@@ -1,0 +1,257 @@
+//! Engine that drives hidden, logged-in browser windows ("sites") and
+//! exchanges JSON with scripts injected into them.
+//!
+//! Flow: Rust `eval`s `window.__ytvRun(jobId, payload)` in the site window; the
+//! injected script does its work and calls back `bridge_report`.
+
+use std::{
+    collections::HashMap,
+    sync::{
+        atomic::{AtomicU64, Ordering},
+        Arc, Mutex,
+    },
+    time::Duration,
+};
+
+use serde_json::{json, Value};
+use tauri::{
+    webview::PageLoadEvent, AppHandle, Emitter, Manager, PhysicalPosition, Position, State, WebviewUrl,
+    WebviewWindow, WebviewWindowBuilder, WindowEvent,
+};
+use tokio::sync::{oneshot, watch};
+
+use crate::error::{AppError, Result};
+
+/// Every webview sharing the profile must use identical browser args.
+pub const BROWSER_ARGS: &str = "--disable-features=msWebOOUI,msPdfOOUI,msSmartScreenProtection,CalculateNativeWinOcclusion \
+     --disable-renderer-backgrounding --disable-background-timer-throttling \
+     --autoplay-policy=no-user-gesture-required";
+
+const OFFSCREEN: i32 = -20_000;
+const PAGE_LOAD_TIMEOUT: Duration = Duration::from_secs(60);
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Site {
+    YouTube,
+    Gpt,
+}
+
+impl Site {
+    pub fn parse(s: &str) -> Result<Site> {
+        match s {
+            "youtube" => Ok(Site::YouTube),
+            "gpt" => Ok(Site::Gpt),
+            other => Err(AppError::msg(format!("unknown site '{other}'"))),
+        }
+    }
+
+    pub fn from_label(label: &str) -> Option<Site> {
+        [Site::YouTube, Site::Gpt].into_iter().find(|s| s.label() == label)
+    }
+
+    pub fn label(self) -> &'static str {
+        match self {
+            Site::YouTube => "yt-scraper",
+            Site::Gpt => "gpt-bridge",
+        }
+    }
+
+    pub fn home_url(self) -> &'static str {
+        match self {
+            Site::YouTube => "https://www.youtube.com/",
+            Site::Gpt => "https://chatgpt.com/?temporary-chat=true",
+        }
+    }
+
+    fn title(self) -> &'static str {
+        match self {
+            Site::YouTube => "YT Viewr - YouTube login",
+            Site::Gpt => "YT Viewr - ChatGPT login",
+        }
+    }
+
+    fn init_script(self) -> &'static str {
+        match self {
+            Site::YouTube => include_str!("scraper/yt.js"),
+            Site::Gpt => include_str!("gpt/gpt.js"),
+        }
+    }
+}
+
+type JobResult = std::result::Result<Value, String>;
+
+#[derive(Default)]
+pub struct WebJobs {
+    next_id: AtomicU64,
+    pending: Mutex<HashMap<u64, oneshot::Sender<JobResult>>>,
+    ready: Mutex<HashMap<&'static str, Arc<watch::Sender<u64>>>>,
+    locks: Mutex<HashMap<&'static str, Arc<tokio::sync::Mutex<()>>>>,
+}
+
+impl WebJobs {
+    fn ready_tx(&self, label: &'static str) -> Arc<watch::Sender<u64>> {
+        let mut map = self.ready.lock().unwrap_or_else(|p| p.into_inner());
+        map.entry(label).or_insert_with(|| Arc::new(watch::channel(0).0)).clone()
+    }
+
+    fn lock_for(&self, label: &'static str) -> Arc<tokio::sync::Mutex<()>> {
+        let mut map = self.locks.lock().unwrap_or_else(|p| p.into_inner());
+        map.entry(label).or_default().clone()
+    }
+
+    fn mark_ready(&self, label: &'static str) {
+        self.ready_tx(label).send_modify(|v| *v += 1);
+    }
+
+    fn complete(&self, id: u64, result: JobResult) {
+        let tx = self.pending.lock().unwrap_or_else(|p| p.into_inner()).remove(&id);
+        if let Some(tx) = tx {
+            let _ = tx.send(result);
+        }
+    }
+
+    /// Run a job inside the site's window. `navigate` reloads the site's home
+    /// page first (fresh state); otherwise an already-loaded window is reused.
+    pub async fn run(
+        &self,
+        app: &AppHandle,
+        site: Site,
+        navigate: bool,
+        payload: Value,
+        timeout: Duration,
+    ) -> Result<Value> {
+        let label = site.label();
+        let lock = self.lock_for(label);
+        let _guard = lock.lock().await;
+
+        let ready = self.ready_tx(label);
+        let mut rx = ready.subscribe();
+        let start = *rx.borrow();
+
+        let wait_for_load = match app.get_webview_window(label) {
+            Some(win) if navigate => {
+                win.eval(format!("window.location.replace({})", json!(site.home_url())))?;
+                true
+            }
+            Some(_) => start == 0,
+            None => {
+                create_window(app, site, false)?;
+                true
+            }
+        };
+
+        if wait_for_load {
+            let loaded = tokio::time::timeout(PAGE_LOAD_TIMEOUT, rx.wait_for(|v| *v > start))
+                .await
+                .map(|r| r.is_ok());
+            if !matches!(loaded, Ok(true)) {
+                return Err(AppError::msg(format!("{} page did not finish loading", site.label())));
+            }
+        }
+
+        let id = self.next_id.fetch_add(1, Ordering::Relaxed) + 1;
+        let (tx, done) = oneshot::channel();
+        self.pending.lock().unwrap_or_else(|p| p.into_inner()).insert(id, tx);
+
+        let win = app
+            .get_webview_window(label)
+            .ok_or_else(|| AppError::msg("site window was closed"))?;
+        win.eval(format!("window.__ytvRun({id}, {payload})"))?;
+
+        match tokio::time::timeout(timeout, done).await {
+            Ok(Ok(Ok(value))) => Ok(value),
+            Ok(Ok(Err(message))) => Err(AppError::msg(message)),
+            _ => {
+                self.pending.lock().unwrap_or_else(|p| p.into_inner()).remove(&id);
+                Err(AppError::msg(format!("{} job timed out", site.label())))
+            }
+        }
+    }
+}
+
+fn create_window(app: &AppHandle, site: Site, visible: bool) -> Result<WebviewWindow> {
+    let url = site.home_url().parse().map_err(|e| AppError::msg(format!("bad url: {e}")))?;
+    let mut builder = WebviewWindowBuilder::new(app, site.label(), WebviewUrl::External(url))
+        .title(site.title())
+        .inner_size(1100.0, 850.0)
+        .additional_browser_args(BROWSER_ARGS)
+        .initialization_script(site.init_script())
+        .on_page_load(move |w, payload| {
+            if matches!(payload.event(), PageLoadEvent::Finished) {
+                log::info!("{} loaded {}", site.label(), payload.url());
+                w.app_handle().state::<WebJobs>().mark_ready(site.label());
+            }
+        });
+    if !visible {
+        builder = builder
+            .position(OFFSCREEN as f64, OFFSCREEN as f64)
+            .skip_taskbar(true)
+            .focused(false);
+    }
+    let win = builder.build()?;
+
+    // Closing the login window only parks it offscreen, keeping the session alive.
+    let parked = win.clone();
+    win.on_window_event(move |event| {
+        if let WindowEvent::CloseRequested { api, .. } = event {
+            api.prevent_close();
+            park(&parked);
+        }
+    });
+    Ok(win)
+}
+
+fn park(win: &WebviewWindow) {
+    let _ = win.set_skip_taskbar(true);
+    let _ = win.set_position(Position::Physical(PhysicalPosition::new(OFFSCREEN, OFFSCREEN)));
+}
+
+pub fn show_site(app: &AppHandle, site: Site) -> Result<()> {
+    let win = match app.get_webview_window(site.label()) {
+        Some(w) => w,
+        None => create_window(app, site, true)?,
+    };
+    win.set_skip_taskbar(false)?;
+    win.center()?;
+    win.show()?;
+    win.set_focus()?;
+    Ok(())
+}
+
+pub fn hide_site(app: &AppHandle, site: Site) -> Result<()> {
+    if let Some(win) = app.get_webview_window(site.label()) {
+        park(&win);
+    }
+    Ok(())
+}
+
+/// Called by injected scripts once their page has loaded.
+#[tauri::command]
+pub fn bridge_ready(window: WebviewWindow, jobs: State<'_, WebJobs>) {
+    if let Some(site) = Site::from_label(window.label()) {
+        jobs.mark_ready(site.label());
+    }
+}
+
+/// Called by injected scripts when a job finishes (or fails).
+#[tauri::command]
+pub fn bridge_report(window: WebviewWindow, jobs: State<'_, WebJobs>, job_id: u64, ok: bool, data: Value) {
+    if Site::from_label(window.label()).is_none() {
+        return;
+    }
+    let result = if ok {
+        Ok(data)
+    } else {
+        Err(data.as_str().unwrap_or("script error").to_string())
+    };
+    jobs.complete(job_id, result);
+}
+
+#[tauri::command]
+pub fn bridge_progress(app: AppHandle, window: WebviewWindow, job_id: u64, message: String) {
+    if Site::from_label(window.label()).is_none() {
+        return;
+    }
+    log::debug!("job {job_id}: {message}");
+    let _ = app.emit("job-progress", json!({ "jobId": job_id, "message": message }));
+}

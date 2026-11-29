@@ -1,0 +1,123 @@
+use std::collections::HashMap;
+
+use tauri::{AppHandle, State};
+
+use crate::{
+    db::Db,
+    error::{AppError, Result},
+    filter,
+    models::{FeedPayload, FilterSummary, Preset, RefreshSummary, SiteStatus},
+    scraper,
+    webjob::{self, Site, WebJobs},
+};
+
+#[derive(Default)]
+pub struct FilterLock(pub tokio::sync::Mutex<()>);
+
+#[tauri::command]
+pub fn get_feed(db: State<'_, Db>, only_kept: bool) -> Result<FeedPayload> {
+    let preset = db.active_preset()?;
+    let hash = filter::prompt_hash(&preset.prompt);
+    Ok(FeedPayload {
+        items: db.feed(only_kept, &hash, 300)?,
+        stats: db.stats(&hash)?,
+        preset,
+    })
+}
+
+#[tauri::command]
+pub async fn refresh_feed(
+    app: AppHandle,
+    db: State<'_, Db>,
+    jobs: State<'_, WebJobs>,
+) -> Result<RefreshSummary> {
+    let max = db.setting_i64("feed_max_items", 60).clamp(10, 300);
+    let scrape = scraper::fetch_feed(&app, &jobs, max).await?;
+    if scrape.videos.is_empty() {
+        return Err(AppError::msg("no videos found on the YouTube page"));
+    }
+    let fetched = db.upsert_videos(&scrape.videos)?;
+    db.prune(30)?;
+    Ok(RefreshSummary { fetched, logged_in: scrape.logged_in })
+}
+
+#[tauri::command]
+pub async fn run_filter(
+    app: AppHandle,
+    db: State<'_, Db>,
+    jobs: State<'_, WebJobs>,
+    lock: State<'_, FilterLock>,
+) -> Result<FilterSummary> {
+    let _guard = lock
+        .0
+        .try_lock()
+        .map_err(|_| AppError::msg("filtering is already running"))?;
+    filter::run(&app, &db, &jobs).await
+}
+
+#[tauri::command]
+pub fn list_presets(db: State<'_, Db>) -> Result<Vec<Preset>> {
+    db.list_presets()
+}
+
+#[tauri::command]
+pub fn save_preset(db: State<'_, Db>, id: Option<i64>, name: String, prompt: String) -> Result<Preset> {
+    if name.trim().is_empty() || prompt.trim().is_empty() {
+        return Err(AppError::msg("preset needs a name and a prompt"));
+    }
+    db.save_preset(id, name.trim(), prompt.trim())
+}
+
+#[tauri::command]
+pub fn delete_preset(db: State<'_, Db>, id: i64) -> Result<()> {
+    db.delete_preset(id)
+}
+
+#[tauri::command]
+pub fn set_active_preset(db: State<'_, Db>, id: i64) -> Result<()> {
+    db.set_setting("active_preset_id", &id.to_string())
+}
+
+#[tauri::command]
+pub fn active_preset(db: State<'_, Db>) -> Result<Preset> {
+    db.active_preset()
+}
+
+#[tauri::command]
+pub fn get_settings(db: State<'_, Db>) -> Result<HashMap<String, String>> {
+    db.settings()
+}
+
+#[tauri::command]
+pub fn set_setting(db: State<'_, Db>, key: String, value: String) -> Result<()> {
+    const ALLOWED: &[&str] = &["feed_max_items", "judge_batch_size", "judge_max_per_run", "feed_mode"];
+    if !ALLOWED.contains(&key.as_str()) {
+        return Err(AppError::msg(format!("unknown setting '{key}'")));
+    }
+    db.set_setting(&key, &value)
+}
+
+#[tauri::command]
+pub async fn site_status(app: AppHandle, jobs: State<'_, WebJobs>, site: String) -> Result<SiteStatus> {
+    scraper::status(&app, &jobs, Site::parse(&site)?).await
+}
+
+#[tauri::command]
+pub fn show_site(app: AppHandle, site: String) -> Result<()> {
+    webjob::show_site(&app, Site::parse(&site)?)
+}
+
+#[tauri::command]
+pub fn hide_site(app: AppHandle, site: String) -> Result<()> {
+    webjob::hide_site(&app, Site::parse(&site)?)
+}
+
+#[tauri::command]
+pub fn save_progress(db: State<'_, Db>, video_id: String, position: f64, duration: f64) -> Result<()> {
+    db.save_progress(&video_id, position, duration)
+}
+
+#[tauri::command]
+pub fn get_progress(db: State<'_, Db>, video_id: String) -> Result<f64> {
+    db.get_progress(&video_id)
+}

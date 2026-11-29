@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-bridge-progress"
+description = "Enables the bridge_progress command without any pre-configured scope."
+commands.allow = ["bridge_progress"]
+
+[[permission]]
+identifier = "deny-bridge-progress"
+description = "Denies the bridge_progress command without any pre-configured scope."
+commands.deny = ["bridge_progress"]
