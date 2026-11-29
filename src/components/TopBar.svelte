@@ -3,6 +3,9 @@
   import { store } from "../lib/store.svelte";
   import Icon from "./Icon.svelte";
 
+  /** 0 = list at the top (big clock), 1 = scrolled (small clock). */
+  let { collapse = 0 }: { collapse?: number } = $props();
+
   let input: HTMLInputElement;
   let now = $state(new Date());
 
@@ -48,9 +51,10 @@
     {/if}
   </form>
 
-  <div class="clock" aria-label="Time">
-    <span class="time">{time}</span>
+  <!-- The bar's height is fixed, so resizing the clock never moves the feed. -->
+  <div class="clock" aria-label="Time" style="--c: {collapse}">
     <span class="date">{date}</span>
+    <span class="time">{time}</span>
   </div>
 </div>
 
@@ -110,22 +114,31 @@
     padding: 0 18px;
     font-size: 15px;
   }
+  .top {
+    height: 84px;
+    padding-top: 8px;
+  }
   .clock {
     flex: none;
     display: flex;
-    flex-direction: column;
-    align-items: flex-end;
-    line-height: 1.1;
+    align-items: center;
+    gap: 14px;
     padding-right: 4px;
+    line-height: 1;
   }
   .time {
-    font-size: 24px;
     font-weight: 700;
+    letter-spacing: -1px;
     color: var(--accent);
     font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+    font-size: calc(64px - 38px * var(--c));
   }
   .date {
-    font-size: 13px;
+    font-weight: 600;
     color: var(--muted);
+    white-space: nowrap;
+    text-align: right;
+    font-size: calc(15px - 2px * var(--c));
   }
 </style>

@@ -53,6 +53,8 @@
   const entries = $derived(store.entriesFor(columns));
   const colW = $derived(Math.max(200, (wrapW - 12 - (columns - 1) * 20) / columns));
   let wrapH = $state(0);
+  // 0 at the top of the list, 1 once scrolled a little: shrinks the clock.
+  let collapse = $state(0);
 
   // Transparency mask with rounded notches at each column's top and bottom
   // corners, so cards cut off by the viewport edge look rounded on any
@@ -351,6 +353,8 @@
     queueCenter();
     const now = performance.now();
     const top = scroller.scrollTop;
+    const c = Math.min(1, Math.max(0, top / 160));
+    if (c !== collapse && (Math.abs(c - collapse) > 0.02 || c === 0 || c === 1)) collapse = c;
     pullRows(top - prevTop);
     prevTop = top;
     const dt = now - lastTime;
@@ -377,7 +381,7 @@
 </script>
 
 <div class="col">
-<TopBar />
+<TopBar {collapse} />
 {#if !store.results && store.source === "subscriptions" && store.channels.length > 1}
   <!-- Channel filter. data-noswipe: sideways scrolling here must not resize the bar. -->
   <div class="chips" data-noswipe>
