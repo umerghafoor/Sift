@@ -125,7 +125,7 @@ function startScratch(a: AudioContext) {
   const src = a.createBufferSource();
   src.buffer = grainBuffer(a);
   src.loop = true;
-  src.playbackRate.value = 0.3;
+  src.playbackRate.value = 0.2;
   const hp = a.createBiquadFilter();
   hp.type = "highpass";
   hp.frequency.value = 900;
@@ -135,11 +135,8 @@ function startScratch(a: AudioContext) {
   bp.Q.value = 0.6;
   const g = a.createGain();
   g.gain.value = 0;
-  // Band-passed noise is quiet: boost it, with a compressor so grain bursts never clip.
-  const comp = a.createDynamicsCompressor();
-  comp.threshold.value = -12;
-  comp.ratio.value = 6;
-  src.connect(hp).connect(bp).connect(g).connect(comp).connect(a.destination);
+  // No compressor: its automatic make-up gain made the scratch loud.
+  src.connect(hp).connect(bp).connect(g).connect(a.destination);
   src.start();
   scratchSrc = src;
   scratchGain = g;
@@ -154,9 +151,9 @@ export function scratch(speed: number) {
   if (!scratchSrc) startScratch(a);
   const s = Math.min(1, speed / 3);
   const t = a.currentTime;
-  scratchGain!.gain.setTargetAtTime(0.05 + 0.09 * s, t, 0.05);
-  scratchFilter!.frequency.setTargetAtTime(1800 + 800 * s, t, 0.12);
-  scratchSrc!.playbackRate.setTargetAtTime(0.28 + 0.14 * s, t, 0.12);
+  scratchGain!.gain.setTargetAtTime(0.06 + 0.1 * s, t, 0.06);
+  scratchFilter!.frequency.setTargetAtTime(1500 + 500 * s, t, 0.15);
+  scratchSrc!.playbackRate.setTargetAtTime(0.18 + 0.08 * s, t, 0.15);
   clearTimeout(scratchIdle);
   clearTimeout(scratchStop);
   // Lift the pencil when scrolling pauses; free the nodes a bit later.
