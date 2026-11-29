@@ -344,34 +344,24 @@
   onpointerdowncapture={rootPointerDown}
   onpointermove={(e) => e.pointerType === "mouse" && showChrome()}
 >
-  <div class="topbar">
-    <button onclick={() => (immersive ? setImmersive(false) : onclose())} aria-label="Back" title="Back">
-      <Icon name="back" />
-    </button>
-    <div class="titles">
-      <div class="t">{item.title}</div>
-      <div class="c">{item.channel}</div>
+  <div class="main">
+    <div class="stage" bind:this={stage}>
+      <div class="yt"><div bind:this={host}></div></div>
+      <div
+        class="overlay"
+        class:through={passThrough}
+        role="presentation"
+        onpointerdown={gestureDown}
+        onpointermove={gestureMove}
+        onpointerup={gestureUp}
+        onpointercancel={gestureUp}
+      ></div>
+      {#if hud}<div class="hud">{hud}</div>{/if}
+      {#if error}<div class="notice">{error}</div>{/if}
+      {#if !ready && !error}<div class="notice soft">Loading player...</div>{/if}
     </div>
-  </div>
 
-  <div class="stage" bind:this={stage}>
-    <div class="yt"><div bind:this={host}></div></div>
-    <div
-      class="overlay"
-      class:through={passThrough}
-      role="presentation"
-      onpointerdown={gestureDown}
-      onpointermove={gestureMove}
-      onpointerup={gestureUp}
-      onpointercancel={gestureUp}
-    ></div>
-    {#if hud}<div class="hud">{hud}</div>{/if}
-    {#if error}<div class="notice">{error}</div>{/if}
-    {#if !ready && !error}<div class="notice soft">Loading player...</div>{/if}
-  </div>
-
-  <div class="controls">
-    <div class="row">
+    <div class="row progress">
       <span class="time">{formatTime(shownTime)}</span>
       <BigSlider
         label="Progress"
@@ -386,71 +376,99 @@
       <span class="time">{formatTime(duration)}</span>
     </div>
 
-    <div class="row transport">
-      <button class="side" onclick={onprev} aria-label="Previous video">
-        <Icon name="prev" size={44} />
-      </button>
-      <button class="skip" onclick={() => seekBy(-10)} aria-label="Back 10 seconds">
-        <Icon name="rewind" size={34} /><small>10</small>
-      </button>
-      <button class="play primary" onclick={toggle} aria-label={playing ? "Pause" : "Play"}>
-        <Icon name={playing ? "pause" : "play"} size={56} />
-      </button>
-      <button class="skip" onclick={() => seekBy(10)} aria-label="Forward 10 seconds">
-        <Icon name="forward" size={34} /><small>10</small>
-      </button>
-      <button class="side" onclick={onnext} aria-label="Next video">
-        <Icon name="next" size={44} />
-      </button>
-    </div>
-
-    <div class="row">
-      <button class="icon" onclick={toggleMute} aria-label={muted ? "Unmute" : "Mute"}>
-        <Icon name={muted || volume === 0 ? "mute" : "volume"} size={30} />
-      </button>
-      <BigSlider label="Volume" value={muted ? 0 : volume / 100} oninput={(f) => setVolume(f * 100)} />
-      <span class="time vol">{muted ? 0 : volume}</span>
-      <button class="icon" onclick={allowAdInteraction} title="Let me tap the ad (skip button)" aria-label="Skip ad">
-        <Icon name="skipAd" size={34} />
-      </button>
-      <button class="icon" onclick={() => setImmersive(!immersive)} title="Fullscreen (F)" aria-label="Fullscreen">
-        <Icon name={immersive ? "fullscreenExit" : "fullscreen"} size={30} />
-      </button>
+    <div class="info">
+      <div class="t">{item.title}</div>
+      <div class="c">{[item.channel, item.views, item.published].filter(Boolean).join(" · ")}</div>
     </div>
   </div>
 
-  {#if upNext.length && !immersive}
-    <div class="upnext">
-      <h3>Up next</h3>
-      <div class="strip">
-        {#each upNext as next (next.id)}
-          <VideoCard item={next} compact onopen={onopen} />
-        {/each}
+  <aside class="side">
+    <div class="topbar">
+      <button onclick={() => (immersive ? setImmersive(false) : onclose())} aria-label="Back" title="Back">
+        <Icon name="back" />
+      </button>
+    </div>
+    <div class="panel">
+      <div class="row transport">
+        <button onclick={onprev} aria-label="Previous video"><Icon name="prev" size={40} /></button>
+        <button class="play primary" onclick={toggle} aria-label={playing ? "Pause" : "Play"}>
+          <Icon name={playing ? "pause" : "play"} size={54} />
+        </button>
+        <button onclick={onnext} aria-label="Next video"><Icon name="next" size={40} /></button>
+      </div>
+
+      <div class="row pair">
+        <button class="skip" onclick={() => seekBy(-10)} aria-label="Back 10 seconds">
+          <Icon name="rewind" size={32} /><small>10</small>
+        </button>
+        <button class="skip" onclick={() => seekBy(10)} aria-label="Forward 10 seconds">
+          <Icon name="forward" size={32} /><small>10</small>
+        </button>
+      </div>
+
+      <div class="row">
+        <button class="icon" onclick={toggleMute} aria-label={muted ? "Unmute" : "Mute"}>
+          <Icon name={muted || volume === 0 ? "mute" : "volume"} size={30} />
+        </button>
+        <BigSlider label="Volume" height={60} value={muted ? 0 : volume / 100} oninput={(f) => setVolume(f * 100)} />
+        <span class="time vol">{muted ? 0 : volume}</span>
+      </div>
+
+      <div class="row pair">
+        <button onclick={allowAdInteraction} title="Let me tap the ad (skip button)" aria-label="Skip ad">
+          <Icon name="skipAd" size={34} />
+        </button>
+        <button onclick={() => setImmersive(!immersive)} title="Fullscreen (F)" aria-label="Fullscreen">
+          <Icon name={immersive ? "fullscreenExit" : "fullscreen"} size={30} />
+        </button>
       </div>
     </div>
-  {/if}
+
+    {#if upNext.length && !immersive}
+      <div class="upnext">
+        <h3>Up next</h3>
+        <div class="list">
+          {#each upNext as next (next.id)}
+            <VideoCard item={next} compact onopen={onopen} />
+          {/each}
+        </div>
+      </div>
+    {/if}
+  </aside>
 </div>
 
 <style>
   .player {
     height: 100%;
-    overflow-y: auto;
+    display: flex;
+    gap: 20px;
+    padding: 16px;
+    overflow: hidden;
+  }
+  .main {
+    flex: 1;
+    min-width: 0;
     display: flex;
     flex-direction: column;
     align-items: center;
-    padding: 12px 20px 100px;
     gap: 14px;
   }
   .topbar {
-    width: 100%;
     display: flex;
-    align-items: center;
-    gap: 16px;
   }
-  .titles {
-    min-width: 0;
+  .topbar button {
+    width: 76px;
+    padding: 0;
+    display: grid;
+    place-items: center;
+  }
+  .info {
+    width: min(100%, calc((100vh - 190px) * 16 / 9));
+    padding: 0 6px;
   }
   .t {
+    font-size: 18px;
+    line-height: 1.3;
     font-weight: 600;
     white-space: nowrap;
     overflow: hidden;
@@ -458,15 +476,20 @@
   }
   .c {
     color: var(--muted);
-    font-size: 15px;
+    font-size: 14px;
+    margin-top: 4px;
+  }
+  .stage,
+  .progress {
+    width: min(100%, calc((100vh - 190px) * 16 / 9));
   }
   .stage {
     position: relative;
-    width: min(100%, calc((100vh - 360px) * 16 / 9));
     min-width: 320px;
     aspect-ratio: 16 / 9;
     background: #000;
     border-radius: var(--radius);
+    corner-shape: squircle;
     overflow: hidden;
     flex: none;
   }
@@ -495,7 +518,7 @@
     color: #fff;
     padding: 14px 26px;
     border-radius: 16px;
-    font-size: 26px;
+    font-size: 24px;
     font-weight: 700;
     pointer-events: none;
     white-space: nowrap;
@@ -517,64 +540,116 @@
     background: #000a;
     font-weight: 400;
   }
-  .controls {
-    width: min(100%, 1000px);
+
+  .side {
+    width: 330px;
+    flex: none;
     display: flex;
     flex-direction: column;
-    gap: 6px;
+    gap: 18px;
+    min-height: 0;
+  }
+  .panel {
+    background: var(--surface);
+    border-radius: 40px;
+    corner-shape: squircle;
+    box-shadow: var(--clay);
+    padding: 18px;
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
   }
   .row {
     display: flex;
     align-items: center;
     gap: 10px;
   }
-  .time {
-    min-width: 62px;
-    text-align: center;
-    font-variant-numeric: tabular-nums;
-    color: var(--muted);
-    font-size: 18px;
-  }
-  .time.vol {
-    min-width: 44px;
-  }
-  .transport {
-    justify-content: center;
-    gap: 16px;
-    margin: 4px 0;
-  }
-  .transport button {
-    min-height: 76px;
-    min-width: 76px;
-    border-radius: 24px;
-  }
-  .transport .play {
-    min-width: 128px;
-    min-height: 92px;
-    border-radius: 30px;
-  }
-  .skip {
+  .row > button {
     display: flex;
-    flex-direction: column;
     align-items: center;
     justify-content: center;
+    padding: 0;
+  }
+  .transport {
+    justify-content: space-between;
+  }
+  .transport button {
+    width: 76px;
+    height: 76px;
+  }
+  .transport .play {
+    width: 120px;
+    height: 92px;
+  }
+  .pair button {
+    flex: 1;
+    height: 64px;
+  }
+  .skip {
+    flex-direction: column;
     gap: 0;
     line-height: 1;
   }
   .skip small {
-    font-size: 13px;
+    font-size: 12px;
     font-weight: 700;
   }
   .icon {
-    padding: 0 14px;
-  }
-  .icon {
     flex: none;
+    width: 56px;
+  }
+  .time {
+    min-width: 56px;
+    text-align: center;
+    font-variant-numeric: tabular-nums;
+    color: var(--muted);
+    font-size: 15px;
+  }
+  .time.vol {
+    min-width: 32px;
+  }
+  .upnext {
+    flex: 1;
+    min-height: 0;
+    display: flex;
+    flex-direction: column;
+  }
+  .upnext h3 {
+    font-size: 15px;
+    color: var(--muted);
+    margin: 0 6px 10px;
+  }
+  .list {
+    flex: 1;
+    min-height: 0;
+    overflow-y: auto;
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
+    padding: 2px 4px 12px;
+    overscroll-behavior: contain;
+  }
+  .list :global(.card.compact) {
+    width: 100%;
+  }
+
+  /* Narrow window: stack the panel under the video. */
+  @media (max-width: 980px) {
+    .player {
+      flex-direction: column;
+      overflow-y: auto;
+    }
+    .side {
+      width: min(100%, 640px);
+      align-self: center;
+    }
+    .list {
+      overflow: visible;
+    }
   }
 
   /* Fullscreen: video fills the screen, controls float over it. */
   .player.immersive {
-    overflow: hidden;
     padding: 0;
     background: #000;
   }
@@ -588,67 +663,55 @@
     border-radius: 0;
     z-index: 20;
   }
-  .immersive .topbar,
-  .immersive .controls {
+  .immersive .progress,
+  .immersive .side {
     --ic-body: url(#ytv-white);
     --ic-edge: #b9cbef;
     --ic-sym: url(#ytv-blue);
     --ic-sym-solid: #5d7fbd;
     --clay-sm: none;
+    --surface: rgba(255, 255, 255, 0.14);
+    --surface-2: rgba(255, 255, 255, 0.28);
+    --muted: rgba(255, 255, 255, 0.85);
+    --text: #fff;
     position: fixed;
-    left: 0;
-    right: 0;
-    width: 100%;
     z-index: 21;
     color: #fff;
     transition: opacity 0.25s;
-    --surface: rgba(255, 255, 255, 0.14);
-    --surface-2: rgba(255, 255, 255, 0.28);
-    --border: transparent;
-    --muted: rgba(255, 255, 255, 0.85);
-    --text: #fff;
   }
-  .immersive .topbar {
-    top: 0;
-    padding: 18px 28px 50px;
-    background: linear-gradient(rgba(0, 0, 0, 0.75), transparent);
+  .immersive .info {
+    display: none;
   }
-  .immersive .controls {
+  .immersive .progress {
+    left: 0;
+    right: 0;
     bottom: 0;
-    padding: 60px 32px 22px;
-    background: linear-gradient(transparent, rgba(0, 0, 0, 0.85));
-    align-items: center;
+    width: auto;
+    padding: 50px 380px 22px 32px;
+    background: linear-gradient(transparent, rgba(0, 0, 0, 0.8));
   }
-  .immersive .controls > .row {
-    width: min(100%, 1200px);
+  .immersive .side {
+    right: 24px;
+    top: 50%;
+    transform: translateY(-50%);
+    width: 320px;
+  }
+  .immersive .panel {
+    background: rgba(12, 16, 24, 0.55);
+    backdrop-filter: blur(14px);
+    box-shadow: none;
   }
   .immersive .topbar button,
-  .immersive .controls button:not(.primary) {
+  .immersive .side button:not(.primary) {
     background: var(--surface);
     color: #fff;
   }
-  .immersive .c {
-    color: var(--muted);
-  }
-  .chrome-hidden .topbar,
-  .chrome-hidden .controls {
+  .chrome-hidden .progress,
+  .chrome-hidden .side {
     opacity: 0;
     pointer-events: none;
   }
   .chrome-hidden .stage {
     cursor: none;
-  }
-  .upnext {
-    width: min(100%, 1000px);
-  }
-  .upnext h3 {
-    margin: 8px 0 12px;
-  }
-  .strip {
-    display: flex;
-    gap: 16px;
-    overflow-x: auto;
-    padding-bottom: 12px;
-    touch-action: pan-x;
   }
 </style>
