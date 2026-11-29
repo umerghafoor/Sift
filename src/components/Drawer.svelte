@@ -93,14 +93,16 @@
 </aside>
 
 <style>
+  /* Width snaps (one reflow); the panel itself slides on the compositor. */
   .drawer {
     flex: none;
     width: 0;
     overflow: hidden;
-    transition: width 0.22s ease;
+    transition: width 0s 0.24s;
   }
   .drawer.open {
     width: 324px;
+    transition: none;
   }
   /* Narrow window: slide over the feed instead of squeezing it. */
   @media (max-width: 760px) {
@@ -125,6 +127,11 @@
     flex-direction: column;
     gap: 6px;
     overflow-y: auto;
+    transform: translateX(110%);
+    transition: transform 0.24s cubic-bezier(0.22, 0.61, 0.36, 1);
+  }
+  .drawer.open .inner {
+    transform: none;
   }
   .head {
     display: flex;

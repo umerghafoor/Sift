@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { onDestroy } from "svelte";
+  import { onDestroy, onMount, tick } from "svelte";
   import { store } from "../lib/store.svelte";
   import Icon from "./Icon.svelte";
   import VideoCard from "./VideoCard.svelte";
@@ -7,6 +7,7 @@
   const TRIGGER = 72;
 
   let scroller: HTMLElement;
+  let grid: HTMLElement | undefined = $state();
   let stretch = $state(0);
   let springing = $state(false);
 
@@ -23,9 +24,91 @@
   const armed = $derived(pull >= TRIGGER);
   const indicatorY = $derived(busy ? 22 : pull - 50);
 
+  // Lazy rows: each row trails the scroll by an amount that grows with its
+  // distance from the finger, then glides back (no overshoot), so the list looks pulled.
+  interface Row {
+    els: HTMLElement[];
+    center: number;
+    x: number;
+  }
+  let rows: Row[] = [];
+  let fingerY: number | null = null;
+  let prevTop = 0;
+  let frame = 0;
+  let lastFrame = 0;
+  let viewTop = 0;
+  let viewH = 1;
+  const reduceMotion = matchMedia("(prefers-reduced-motion: reduce)").matches;
+
+  function buildRows() {
+    for (const r of rows) for (const el of r.els) el.style.translate = "";
+    rows = [];
+    if (!grid) return;
+    const byTop = new Map<number, HTMLElement[]>();
+    for (const el of Array.from(grid.children) as HTMLElement[]) {
+      const list = byTop.get(el.offsetTop) ?? [];
+      list.push(el);
+      byTop.set(el.offsetTop, list);
+    }
+    for (const [top, els] of byTop) rows.push({ els, center: top + els[0].offsetHeight / 2, x: 0 });
+  }
+
+  function animateRows(now: number) {
+    const dt = lastFrame ? Math.min(64, now - lastFrame) : 16.7;
+    lastFrame = now;
+    const decay = Math.pow(0.8, dt / 16.7);
+    const top = scroller.scrollTop - (grid?.offsetTop ?? 0);
+    let moving = false;
+    for (const r of rows) {
+      if (!r.x) continue;
+      r.x *= decay;
+      if (Math.abs(r.x) < 0.3) r.x = 0;
+      else moving = true;
+      // Only rows near the viewport are painted; others just reset.
+      const near = r.center > top - viewH && r.center < top + 2 * viewH;
+      const t = r.x && near ? `0 ${r.x.toFixed(1)}px` : "";
+      for (const el of r.els) if (el.style.translate !== t) el.style.translate = t;
+    }
+    frame = moving ? requestAnimationFrame(animateRows) : 0;
+    if (!frame) lastFrame = 0;
+  }
+
+  function pullRows(delta: number) {
+    if (reduceMotion || !rows.length || !delta) return;
+    const h = viewH;
+    const top = scroller.scrollTop - grid!.offsetTop;
+    const anchor = fingerY !== null ? fingerY - viewTop + top : top + (delta > 0 ? 0 : h);
+    for (const r of rows) {
+      if (r.center < top - h || r.center > top + 2 * h) continue;
+      const lag = Math.min(0.4, (Math.abs(r.center - anchor) / h) * 0.35);
+      r.x = Math.max(-40, Math.min(40, r.x + delta * lag));
+    }
+    if (!frame) frame = requestAnimationFrame(animateRows);
+  }
+
+  $effect(() => {
+    void store.items;
+    void grid;
+    tick().then(buildRows);
+  });
+
+  onMount(() => {
+    const measure = () => {
+      viewTop = scroller.getBoundingClientRect().top;
+      viewH = scroller.clientHeight || 1;
+    };
+    measure();
+    const ro = new ResizeObserver(() => {
+      measure();
+      buildRows();
+    });
+    ro.observe(scroller);
+    return () => ro.disconnect();
+  });
+
   // Rubber band: resistance grows the further you pull (iOS-style curve).
   function rubber(d: number): number {
-    const h = scroller.clientHeight * 0.45;
+    const h = viewH * 0.45;
     return h * (1 - 1 / ((d * 0.55) / h + 1));
   }
 
@@ -43,10 +126,12 @@
     clearTimeout(bounceTimer);
     edge = null;
     edgeY = e.touches[0].clientY;
+    fingerY = edgeY;
   }
 
   function onTouchMove(e: TouchEvent) {
     const y = e.touches[0].clientY;
+    fingerY = y;
     if (!edge) {
       if (atTop() && y > edgeY!) edge = "top";
       else if (atBottom() && y < edgeY!) edge = "bottom";
@@ -68,6 +153,7 @@
 
   function onTouchEnd() {
     touching = false;
+    fingerY = null;
     if (edge === "top" && armed && !busy) void store.sync();
     edge = null;
     release();
@@ -77,6 +163,8 @@
   function onScroll() {
     const now = performance.now();
     const top = scroller.scrollTop;
+    pullRows(top - prevTop);
+    prevTop = top;
     const dt = now - lastTime;
     if (dt > 0 && dt < 100) velocity = (top - lastTop) / dt;
     lastTop = top;
@@ -93,7 +181,10 @@
     bounceTimer = setTimeout(release, 90);
   }
 
-  onDestroy(() => clearTimeout(bounceTimer));
+  onDestroy(() => {
+    clearTimeout(bounceTimer);
+    cancelAnimationFrame(frame);
+  });
 </script>
 
 <div class="wrap">
@@ -134,7 +225,7 @@
           {/if}
         </div>
       {:else}
-        <div class="grid">
+        <div class="grid" bind:this={grid}>
           {#each store.items as item (item.id)}
             <VideoCard {item} onopen={(i) => store.open(i)} />
           {/each}
@@ -153,6 +244,7 @@
   .feed {
     height: 100%;
     overflow-y: auto;
+    overflow-anchor: none;
     padding: 20px 24px 40px;
     overscroll-behavior: none;
   }
@@ -160,8 +252,8 @@
     will-change: transform;
   }
   .content.springing {
-    /* Overshooting curve gives the elastic snap-back. */
-    transition: transform 0.55s cubic-bezier(0.25, 1.5, 0.45, 1);
+    /* Smooth glide back, no overshoot. */
+    transition: transform 0.5s cubic-bezier(0.22, 0.61, 0.36, 1);
   }
   .indicator {
     position: absolute;

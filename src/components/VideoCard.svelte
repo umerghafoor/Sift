@@ -19,7 +19,7 @@
 
 <button class="card" class:compact class:rejected={item.keep === false} onclick={() => onopen(item)}>
   <div class="thumb">
-    <img {src} alt="" loading="lazy" draggable="false" onerror={() => (fallback = true)} />
+    <img {src} alt="" loading="lazy" decoding="async" draggable="false" onerror={() => (fallback = true)} />
     {#if item.durationText}<span class="dur">{item.durationText}</span>{/if}
     {#if item.score !== null && item.keep}<span class="score">{item.score}</span>{/if}
     {#if progress > 0.02}<div class="watched"><div style="width: {progress * 100}%"></div></div>{/if}
@@ -34,6 +34,8 @@
 
 <style>
   .card {
+    content-visibility: auto;
+    contain-intrinsic-size: auto 330px;
     display: flex;
     flex-direction: column;
     gap: 10px;
@@ -66,7 +68,6 @@
     corner-shape: squircle;
     overflow: hidden;
     background: var(--surface-2);
-    box-shadow: var(--clay);
   }
   img {
     width: 100%;
