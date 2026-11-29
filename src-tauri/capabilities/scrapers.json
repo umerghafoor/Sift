@@ -2,14 +2,16 @@
   "$schema": "../gen/schemas/desktop-schema.json",
   "identifier": "scrapers",
   "description": "Hidden scraper windows may only call the three bridge commands",
-  "windows": ["yt-scraper", "gpt-bridge"],
+  "windows": ["yt-scraper", "gpt-bridge", "li-scraper"],
   "remote": {
     "urls": [
       "https://*.youtube.com/*",
       "https://youtube.com/*",
       "https://*.chatgpt.com/*",
       "https://chatgpt.com/*",
-      "https://*.openai.com/*"
+      "https://*.openai.com/*",
+      "https://www.linkedin.com/*",
+      "https://linkedin.com/*"
     ]
   },
   "permissions": ["allow-bridge-ready", "allow-bridge-report", "allow-bridge-progress"]

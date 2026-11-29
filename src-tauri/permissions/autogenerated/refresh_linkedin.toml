@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-refresh-linkedin"
+description = "Enables the refresh_linkedin command without any pre-configured scope."
+commands.allow = ["refresh_linkedin"]
+
+[[permission]]
+identifier = "deny-refresh-linkedin"
+description = "Denies the refresh_linkedin command without any pre-configured scope."
+commands.deny = ["refresh_linkedin"]

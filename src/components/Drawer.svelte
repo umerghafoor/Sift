@@ -64,6 +64,18 @@
       {/each}
     </div>
 
+    <div class="label">LinkedIn</div>
+    <div class="group">
+      <button
+        role="switch"
+        aria-checked={store.linkedinEnabled}
+        onclick={() => store.setLinkedInEnabled(!store.linkedinEnabled)}
+      >
+        <Icon name="linkedin" /><span>LinkedIn in Home</span>
+        <span class="switch" class:on={store.linkedinEnabled}><span class="knob"></span></span>
+      </button>
+    </div>
+
     <div class="label">ChatGPT</div>
     <div class="group">
       <button

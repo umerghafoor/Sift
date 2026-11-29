@@ -6,7 +6,10 @@ use crate::{
     db::Db,
     error::{AppError, Result},
     filter,
-    models::{FeedPayload, FeedSource, FilterSummary, Preset, RefreshSummary, SiteStatus, VideoDetails},
+    models::{
+        FeedPayload, FeedSource, FilterSummary, Post, Preset, RefreshSummary, SiteStatus,
+        VideoDetails,
+    },
     scraper,
     webjob::{self, Site, WebJobs},
 };
@@ -114,6 +117,7 @@ pub fn set_setting(db: State<'_, Db>, key: String, value: String) -> Result<()> 
         "judge_max_per_run",
         "feed_mode",
         "gpt_enabled",
+        "linkedin_enabled",
     ];
     if !ALLOWED.contains(&key.as_str()) {
         return Err(AppError::msg(format!("unknown setting '{key}'")));
@@ -162,7 +166,10 @@ pub async fn video_details(
     jobs: State<'_, WebJobs>,
     id: String,
 ) -> Result<VideoDetails> {
-    let valid = id.len() == 11 && id.bytes().all(|b| b.is_ascii_alphanumeric() || b == b'-' || b == b'_');
+    let valid = id.len() == 11
+        && id
+            .bytes()
+            .all(|b| b.is_ascii_alphanumeric() || b == b'-' || b == b'_');
     if !valid {
         return Err(AppError::msg("invalid video id"));
     }
@@ -171,4 +178,34 @@ pub async fn video_details(
         db.set_description(&id, &details.description)?;
     }
     Ok(details)
+}
+
+#[tauri::command]
+pub fn get_posts(db: State<'_, Db>) -> Result<Vec<Post>> {
+    db.posts(150)
+}
+
+#[tauri::command]
+pub async fn refresh_linkedin(
+    app: AppHandle,
+    db: State<'_, Db>,
+    jobs: State<'_, WebJobs>,
+) -> Result<usize> {
+    let max = db.setting_i64("feed_max_items", 60).clamp(10, 150);
+    let scrape = scraper::fetch_linkedin(&app, &jobs, max).await?;
+    if !scrape.logged_in {
+        return Err(AppError::msg("log in to LinkedIn (Accounts) to see posts"));
+    }
+    let n = db.upsert_posts(&scrape.posts)?;
+    db.prune_posts(30)?;
+    Ok(n)
+}
+
+/// Show a LinkedIn post page in the (normally hidden) LinkedIn window.
+#[tauri::command]
+pub fn open_post(app: AppHandle, url: String) -> Result<()> {
+    if !url.starts_with("https://www.linkedin.com/") {
+        return Err(AppError::msg("not a LinkedIn link"));
+    }
+    webjob::show_site_at(&app, Site::LinkedIn, &url)
 }

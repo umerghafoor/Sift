@@ -6,7 +6,7 @@ use tauri::AppHandle;
 
 use crate::{
     error::Result,
-    models::{FeedSource, SiteStatus, Video, VideoDetails},
+    models::{FeedSource, Post, SiteStatus, Video, VideoDetails},
     webjob::{Site, WebJobs},
 };
 
@@ -37,11 +37,43 @@ pub async fn fetch_feed(
     Ok(serde_json::from_value(data)?)
 }
 
+#[derive(Debug, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct LinkedInScrape {
+    #[serde(default)]
+    pub posts: Vec<Post>,
+    #[serde(default)]
+    pub logged_in: bool,
+}
+
+pub async fn fetch_linkedin(
+    app: &AppHandle,
+    jobs: &WebJobs,
+    max_items: i64,
+) -> Result<LinkedInScrape> {
+    let data = jobs
+        .run(
+            app,
+            Site::LinkedIn,
+            Some(Site::LinkedIn.home_url()),
+            json!({ "kind": "feed", "maxItems": max_items }),
+            Duration::from_secs(150),
+        )
+        .await?;
+    Ok(serde_json::from_value(data)?)
+}
+
 /// Full description and channel for one video, read from its watch page.
 pub async fn details(app: &AppHandle, jobs: &WebJobs, id: &str) -> Result<VideoDetails> {
     let url = format!("https://www.youtube.com/watch?v={id}");
     let data = jobs
-        .run(app, Site::YouTube, Some(&url), json!({ "kind": "details", "id": id }), Duration::from_secs(45))
+        .run(
+            app,
+            Site::YouTube,
+            Some(&url),
+            json!({ "kind": "details", "id": id }),
+            Duration::from_secs(45),
+        )
         .await?;
     Ok(serde_json::from_value(data)?)
 }

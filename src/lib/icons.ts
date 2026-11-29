@@ -71,6 +71,11 @@ export const icons = {
     body: CIRCLE,
     extra: `<path class="sl" d="M12 7.2V12l3.3 2.1"/>`,
   },
+  linkedin: {
+    tone: "blue",
+    body: TILE,
+    extra: `<text class="t" x="12" y="15" style="font-size:9px">in</text>`,
+  },
   cc: {
     tone: "blue",
     body: TILE,

@@ -2,6 +2,7 @@
   import { onDestroy, onMount, tick } from "svelte";
   import { isFiltered, SOURCES, store } from "../lib/store.svelte";
   import Icon from "./Icon.svelte";
+  import PostCard from "./PostCard.svelte";
   import VideoCard from "./VideoCard.svelte";
 
   const TRIGGER = 72;
@@ -140,7 +141,7 @@
   }
 
   $effect(() => {
-    void store.visibleItems;
+    void store.entries;
     void grid;
     tick().then(buildRows);
   });
@@ -346,7 +347,7 @@
     ontouchcancel={onTouchEnd}
   >
     <div class="content" class:springing style="transform: translateY({stretch}px)">
-      {#if store.visibleItems.length === 0}
+      {#if store.entries.length === 0}
         <div class="empty">
           {#if store.busy === "scraping"}
             <Icon name={SOURCES.find((s) => s.id === store.source)?.icon ?? "home"} size={64} />
@@ -364,8 +365,12 @@
         </div>
       {:else}
         <div class="grid" bind:this={grid}>
-          {#each store.visibleItems as item, i (item.id)}
-            <VideoCard {item} index={i} onopen={(it) => store.open(it)} />
+          {#each store.entries as entry, i (entry.kind === "video" ? entry.item.id : entry.post.id)}
+            {#if entry.kind === "video"}
+              <VideoCard item={entry.item} index={i} onopen={(it) => store.open(it)} />
+            {:else}
+              <PostCard post={entry.post} index={i} onopen={(p) => store.openPost(p)} />
+            {/if}
           {/each}
         </div>
       {/if}

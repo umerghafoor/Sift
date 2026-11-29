@@ -66,6 +66,22 @@ export interface VideoDetails {
   captionLang: string;
 }
 
-export type Site = "youtube" | "gpt";
+export interface Post {
+  id: string;
+  author: string;
+  headline: string;
+  avatar: string;
+  text: string;
+  images: string[];
+  hasVideo: boolean;
+  poster: string;
+  link: string;
+  published: string;
+}
+
+/** One tile on a feed: a YouTube video or a LinkedIn post. */
+export type FeedEntry = { kind: "video"; item: FeedItem } | { kind: "post"; post: Post };
+
+export type Site = "youtube" | "gpt" | "linkedin";
 export type FeedSource = "home" | "subscriptions" | "history" | "watch_later";
-export type View = "feed" | "player" | "filters" | "connections";
+export type View = "feed" | "player" | "post" | "filters" | "connections";

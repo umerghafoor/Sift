@@ -35,6 +35,7 @@ const PAGE_LOAD_TIMEOUT: Duration = Duration::from_secs(60);
 pub enum Site {
     YouTube,
     Gpt,
+    LinkedIn,
 }
 
 impl Site {
@@ -42,12 +43,13 @@ impl Site {
         match s {
             "youtube" => Ok(Site::YouTube),
             "gpt" => Ok(Site::Gpt),
+            "linkedin" => Ok(Site::LinkedIn),
             other => Err(AppError::msg(format!("unknown site '{other}'"))),
         }
     }
 
     pub fn from_label(label: &str) -> Option<Site> {
-        [Site::YouTube, Site::Gpt]
+        [Site::YouTube, Site::Gpt, Site::LinkedIn]
             .into_iter()
             .find(|s| s.label() == label)
     }
@@ -56,6 +58,7 @@ impl Site {
         match self {
             Site::YouTube => "yt-scraper",
             Site::Gpt => "gpt-bridge",
+            Site::LinkedIn => "li-scraper",
         }
     }
 
@@ -63,6 +66,7 @@ impl Site {
         match self {
             Site::YouTube => "https://www.youtube.com/",
             Site::Gpt => "https://chatgpt.com/?temporary-chat=true",
+            Site::LinkedIn => "https://www.linkedin.com/feed/",
         }
     }
 
@@ -70,6 +74,7 @@ impl Site {
         match self {
             Site::YouTube => "Sift - YouTube login",
             Site::Gpt => "Sift - ChatGPT login",
+            Site::LinkedIn => "Sift - LinkedIn",
         }
     }
 
@@ -77,6 +82,7 @@ impl Site {
         match self {
             Site::YouTube => include_str!("scraper/yt.js"),
             Site::Gpt => include_str!("gpt/gpt.js"),
+            Site::LinkedIn => include_str!("scraper/li.js"),
         }
     }
 }
@@ -244,6 +250,15 @@ pub fn show_site(app: &AppHandle, site: Site) -> Result<()> {
     win.center()?;
     win.show()?;
     win.set_focus()?;
+    Ok(())
+}
+
+/// Show the site's window navigated to a specific URL.
+pub fn show_site_at(app: &AppHandle, site: Site, url: &str) -> Result<()> {
+    show_site(app, site)?;
+    if let Some(win) = app.get_webview_window(site.label()) {
+        win.eval(format!("window.location.assign({})", json!(url)))?;
+    }
     Ok(())
 }
 

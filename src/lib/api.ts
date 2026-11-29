@@ -5,6 +5,7 @@ import type {
   Preset,
   RefreshSummary,
   FeedSource,
+  Post,
   Site,
   SiteStatus,
   VideoDetails,
@@ -27,6 +28,10 @@ export const setSetting = (key: string, value: string) => invoke<void>("set_sett
 export const siteStatus = (site: Site) => invoke<SiteStatus>("site_status", { site });
 export const showSite = (site: Site) => invoke<void>("show_site", { site });
 export const hideSite = (site: Site) => invoke<void>("hide_site", { site });
+
+export const getPosts = () => invoke<Post[]>("get_posts");
+export const refreshLinkedIn = () => invoke<number>("refresh_linkedin");
+export const openPost = (url: string) => invoke<void>("open_post", { url });
 
 export const videoDetails = (id: string) => invoke<VideoDetails>("video_details", { id });
 

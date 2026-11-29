@@ -9,7 +9,7 @@ use rusqlite::{params, Connection, OptionalExtension, Row};
 
 use crate::{
     error::{AppError, Result},
-    models::{FeedItem, FeedSource, Preset, Stats, Verdict, Video},
+    models::{FeedItem, FeedSource, Post, Preset, Stats, Verdict, Video},
 };
 
 const SCHEMA_V1: &str = r#"
@@ -71,6 +71,26 @@ CREATE TABLE feed_entries (
 CREATE INDEX idx_entries_source ON feed_entries(source, seen_at DESC, rank ASC);
 INSERT INTO feed_entries (source, video_id, rank, seen_at)
     SELECT 'home', id, feed_rank, last_seen FROM videos;
+"#;
+
+// v3: LinkedIn posts.
+const SCHEMA_V3: &str = r#"
+CREATE TABLE posts (
+    id         TEXT PRIMARY KEY,
+    author     TEXT NOT NULL DEFAULT '',
+    headline   TEXT NOT NULL DEFAULT '',
+    avatar     TEXT NOT NULL DEFAULT '',
+    text       TEXT NOT NULL DEFAULT '',
+    images     TEXT NOT NULL DEFAULT '[]',
+    has_video  INTEGER NOT NULL DEFAULT 0,
+    poster     TEXT NOT NULL DEFAULT '',
+    link       TEXT NOT NULL DEFAULT '',
+    published  TEXT NOT NULL DEFAULT '',
+    first_seen INTEGER NOT NULL,
+    last_seen  INTEGER NOT NULL,
+    feed_rank  INTEGER NOT NULL DEFAULT 0
+);
+CREATE INDEX idx_posts_seen ON posts(last_seen DESC, feed_rank ASC);
 "#;
 
 const FILTERED_SOURCES: &str = "('home', 'subscriptions')";
@@ -146,6 +166,10 @@ impl Db {
             conn.execute_batch(SCHEMA_V2)?;
             conn.pragma_update(None, "user_version", 2)?;
         }
+        if version < 3 {
+            conn.execute_batch(SCHEMA_V3)?;
+            conn.pragma_update(None, "user_version", 3)?;
+        }
         Ok(Db {
             conn: Arc::new(Mutex::new(conn)),
         })
@@ -204,6 +228,73 @@ impl Db {
         }
         tx.commit()?;
         Ok(videos.len())
+    }
+
+    pub fn upsert_posts(&self, posts: &[Post]) -> Result<usize> {
+        let mut conn = self.lock();
+        let tx = conn.transaction()?;
+        let ts = now();
+        {
+            let mut stmt = tx.prepare(
+                "INSERT INTO posts (id, author, headline, avatar, text, images, has_video, poster, link,
+                                    published, first_seen, last_seen, feed_rank)
+                 VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?11, ?12)
+                 ON CONFLICT(id) DO UPDATE SET
+                    author = excluded.author, headline = excluded.headline, avatar = excluded.avatar,
+                    text = excluded.text, images = excluded.images, has_video = excluded.has_video,
+                    poster = excluded.poster, link = excluded.link, published = excluded.published,
+                    last_seen = excluded.last_seen, feed_rank = excluded.feed_rank",
+            )?;
+            for (rank, p) in posts.iter().enumerate() {
+                stmt.execute(params![
+                    p.id,
+                    p.author,
+                    p.headline,
+                    p.avatar,
+                    p.text,
+                    serde_json::to_string(&p.images)?,
+                    p.has_video as i64,
+                    p.poster,
+                    p.link,
+                    p.published,
+                    ts,
+                    rank as i64
+                ])?;
+            }
+        }
+        tx.commit()?;
+        Ok(posts.len())
+    }
+
+    pub fn posts(&self, limit: i64) -> Result<Vec<Post>> {
+        let conn = self.lock();
+        let mut stmt = conn.prepare(
+            "SELECT id, author, headline, avatar, text, images, has_video, poster, link, published
+             FROM posts ORDER BY last_seen DESC, feed_rank ASC LIMIT ?1",
+        )?;
+        let rows = stmt.query_map(params![limit], |r| {
+            let images: String = r.get(5)?;
+            Ok(Post {
+                id: r.get(0)?,
+                author: r.get(1)?,
+                headline: r.get(2)?,
+                avatar: r.get(3)?,
+                text: r.get(4)?,
+                images: serde_json::from_str(&images).unwrap_or_default(),
+                has_video: r.get::<_, i64>(6)? != 0,
+                poster: r.get(7)?,
+                link: r.get(8)?,
+                published: r.get(9)?,
+            })
+        })?;
+        Ok(rows.collect::<rusqlite::Result<Vec<_>>>()?)
+    }
+
+    pub fn prune_posts(&self, older_than_days: i64) -> Result<usize> {
+        let cutoff = now() - older_than_days * 86_400;
+        Ok(self
+            .lock()
+            .execute("DELETE FROM posts WHERE last_seen < ?1", params![cutoff])?)
     }
 
     pub fn set_description(&self, video_id: &str, description: &str) -> Result<()> {
@@ -429,6 +520,7 @@ impl Db {
             ("judge_max_per_run", "150"),
             ("feed_mode", "kept"),
             ("gpt_enabled", "1"),
+            ("linkedin_enabled", "0"),
         ]
         .into_iter()
         .map(|(k, v)| (k.to_string(), v.to_string()))
@@ -515,6 +607,29 @@ mod tests {
         let s = db.stats(FeedSource::Home, "h1").unwrap();
         assert_eq!((s.total, s.kept, s.pending), (2, 1, 1));
         assert_eq!(db.pending("h1").unwrap(), 1);
+    }
+
+    #[test]
+    fn posts_roundtrip_newest_first() {
+        let db = Db::open_memory().unwrap();
+        let post = |id: &str| Post {
+            id: id.into(),
+            author: "A".into(),
+            headline: String::new(),
+            avatar: String::new(),
+            text: "hello".into(),
+            images: vec!["https://x/1.jpg".into()],
+            has_video: false,
+            poster: String::new(),
+            link: String::new(),
+            published: "2h".into(),
+        };
+        db.upsert_posts(&[post("urn:li:activity:1"), post("urn:li:activity:2")])
+            .unwrap();
+        let got = db.posts(10).unwrap();
+        assert_eq!(got.len(), 2);
+        assert_eq!(got[0].id, "urn:li:activity:1");
+        assert_eq!(got[0].images, vec!["https://x/1.jpg".to_string()]);
     }
 
     #[test]

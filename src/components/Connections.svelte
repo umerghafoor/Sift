@@ -9,6 +9,7 @@
   const sites: { id: Site; name: string; icon: IconName }[] = [
     { id: "youtube", name: "YouTube", icon: "youtube" },
     { id: "gpt", name: "ChatGPT", icon: "chat" },
+    { id: "linkedin", name: "LinkedIn", icon: "linkedin" },
   ];
 
   let status = $state<Partial<Record<Site, SiteStatus | "checking" | "error">>>({});

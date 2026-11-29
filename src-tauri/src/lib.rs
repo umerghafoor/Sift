@@ -51,6 +51,22 @@ fn selftest(app: tauri::AppHandle, mode: String) {
                     Err(e) => log::error!("selftest feed failed: {e}"),
                 }
             }
+            "linkedin" => match scraper::fetch_linkedin(&app, &jobs, 20).await {
+                Ok(s) => {
+                    log::info!("selftest: {} posts, logged_in={}", s.posts.len(), s.logged_in);
+                    for p in s.posts.iter().take(4) {
+                        log::info!(
+                            "selftest: {} | {} | imgs={} video={} | {:?}",
+                            p.author,
+                            p.published,
+                            p.images.len(),
+                            p.has_video,
+                            p.text.chars().take(60).collect::<String>()
+                        );
+                    }
+                }
+                Err(e) => log::error!("selftest linkedin failed: {e}"),
+            },
             "details" => match scraper::details(&app, &jobs, arg).await {
                 Ok(d) => log::info!(
                     "selftest: channel={} views={} published={} captions={} ({}) first={:?} description={:?}",
@@ -65,7 +81,7 @@ fn selftest(app: tauri::AppHandle, mode: String) {
                 Err(e) => log::error!("selftest details failed: {e}"),
             },
             "status" => {
-                for site in [Site::YouTube, Site::Gpt] {
+                for site in [Site::YouTube, Site::Gpt, Site::LinkedIn] {
                     match scraper::status(&app, &jobs, site).await {
                         Ok(s) => log::info!(
                             "selftest: {:?} logged_in={} ({})",
@@ -107,6 +123,9 @@ pub fn run() {
             commands::save_progress,
             commands::get_progress,
             commands::video_details,
+            commands::get_posts,
+            commands::refresh_linkedin,
+            commands::open_post,
             webjob::bridge_ready,
             webjob::bridge_report,
             webjob::bridge_progress,

@@ -21,6 +21,9 @@
     "allow-hide-site",
     "allow-save-progress",
     "allow-get-progress",
-    "allow-video-details"
+    "allow-video-details",
+    "allow-get-posts",
+    "allow-refresh-linkedin",
+    "allow-open-post"
   ]
 }

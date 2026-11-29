@@ -10,6 +10,7 @@
   import Filters from "./components/Filters.svelte";
   import Icon from "./components/Icon.svelte";
   import Player from "./components/Player.svelte";
+  import PostReader from "./components/PostReader.svelte";
 
   // Swipe left on the bar to make it bigger (with labels), right to shrink it.
   let bigBar = $state(readBigBar());
@@ -98,6 +99,8 @@
         onclose={() => store.close()}
         onopen={(i) => (store.current = i)}
       />
+    {:else if store.view === "post" && store.currentPost}
+      <PostReader post={store.currentPost} onclose={() => store.closePost()} />
     {:else if store.view === "filters"}
       <Filters />
     {:else if store.view === "connections"}

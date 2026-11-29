@@ -1,6 +1,6 @@
 import { listen } from "@tauri-apps/api/event";
 import * as api from "./api";
-import type { FeedItem, FeedSource, Preset, Stats, View } from "./types";
+import type { FeedEntry, FeedItem, FeedSource, Post, Preset, Stats, View } from "./types";
 
 export const SOURCES: { id: FeedSource; label: string; icon: "home" | "subscriptions" | "history" | "watchLater" }[] = [
   { id: "home", label: "Home", icon: "home" },
@@ -24,6 +24,9 @@ class AppStore {
   current = $state<FeedItem | null>(null);
   menuOpen = $state(false);
   source = $state<FeedSource>("home");
+  posts = $state.raw<Post[]>([]);
+  linkedinEnabled = $state(false);
+  currentPost = $state<Post | null>(null);
   /** Channel filter (Subscriptions); null = all channels. */
   channel = $state<string | null>(null);
 
@@ -50,7 +53,9 @@ class AppStore {
       this.progress = e.payload;
     });
     try {
-      this.gptEnabled = (await api.getSettings()).gpt_enabled !== "0";
+      const settings = await api.getSettings();
+      this.gptEnabled = settings.gpt_enabled !== "0";
+      this.linkedinEnabled = settings.linkedin_enabled === "1";
     } catch {}
     await this.load();
   }
@@ -77,6 +82,7 @@ class AppStore {
       this.items = payload.items;
       this.stats = payload.stats;
       this.preset = payload.preset;
+      this.posts = this.source === "home" && this.linkedinEnabled ? await api.getPosts() : [];
     } catch (e) {
       this.notify(String(e), true);
     }
@@ -91,8 +97,13 @@ class AppStore {
     if (this.busy) return;
     try {
       this.busy = "scraping";
+      // Home also pulls LinkedIn (its own hidden window, so both run at once).
+      const linkedin =
+        this.source === "home" && this.linkedinEnabled ? api.refreshLinkedIn().catch((e) => e) : null;
       const refreshed = await api.refreshFeed(this.source);
       if (!refreshed.loggedIn) this.notify("Not logged in to YouTube: this is a generic feed. See Accounts.", true);
+      const li = await linkedin;
+      if (li !== null && typeof li !== "number") this.notify("LinkedIn: " + String(li), true);
       await this.load();
       if (this.gptEnabled && isFiltered(this.source)) await this.judge();
     } catch (e) {
@@ -134,6 +145,39 @@ class AppStore {
     if (this.stats.total === 0) void this.sync();
   }
 
+  async setLinkedInEnabled(on: boolean) {
+    try {
+      await api.setSetting("linkedin_enabled", on ? "1" : "0");
+      this.linkedinEnabled = on;
+      await this.load();
+      if (on && this.posts.length === 0 && this.source === "home") void this.sync();
+    } catch (e) {
+      this.notify(String(e), true);
+    }
+  }
+
+  /** Feed tiles: on Home, LinkedIn posts are spread evenly among the videos. */
+  get entries(): FeedEntry[] {
+    const videos = this.visibleItems;
+    const posts = this.source === "home" && !this.channel ? this.posts : [];
+    if (!posts.length) return videos.map((item) => ({ kind: "video", item }));
+    const out: FeedEntry[] = [];
+    const total = videos.length + posts.length;
+    let v = 0;
+    let p = 0;
+    for (let i = 0; i < total; i++) {
+      const wantPost = (p + 1) / posts.length <= (i + 1) / total;
+      if ((wantPost && p < posts.length) || v >= videos.length) out.push({ kind: "post", post: posts[p++] });
+      else out.push({ kind: "video", item: videos[v++] });
+    }
+    return out;
+  }
+
+  openPost(post: Post) {
+    this.currentPost = post;
+    this.view = "post";
+  }
+
   async usePreset(id: number) {
     try {
       await api.setActivePreset(id);
@@ -165,6 +209,11 @@ class AppStore {
 
   prev() {
     this.step(-1);
+  }
+
+  closePost() {
+    this.currentPost = null;
+    this.view = "feed";
   }
 
   close() {

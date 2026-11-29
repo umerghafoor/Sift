@@ -137,6 +137,31 @@ pub struct VideoDetails {
     pub caption_lang: String,
 }
 
+/// A LinkedIn feed post.
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Post {
+    pub id: String,
+    #[serde(default)]
+    pub author: String,
+    #[serde(default)]
+    pub headline: String,
+    #[serde(default)]
+    pub avatar: String,
+    #[serde(default)]
+    pub text: String,
+    #[serde(default)]
+    pub images: Vec<String>,
+    #[serde(default)]
+    pub has_video: bool,
+    #[serde(default)]
+    pub poster: String,
+    #[serde(default)]
+    pub link: String,
+    #[serde(default)]
+    pub published: String,
+}
+
 #[derive(Debug, Clone, Default, Serialize, Deserialize)]
 pub struct Cue {
     pub start: f64,
