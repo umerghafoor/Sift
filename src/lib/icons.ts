@@ -50,6 +50,11 @@ export const icons = {
     tone: "rose", body: CIRCLE, extra: `<path class="sl" d="M8.7 8.7l6.6 6.6M15.3 8.7l-6.6 6.6"/>` },
   menu: {
     tone: "slate", body: TILE, extra: `<path class="sl" d="M7.5 8.3h9M7.5 12h9M7.5 15.7h6"/><circle class="a" cx="16.8" cy="15.7" r="1.3"/>` },
+  info: {
+    tone: "blue",
+    body: CIRCLE,
+    extra: `<circle class="s" cx="12" cy="7.7" r="1.5"/><rect class="s" x="10.75" y="10.4" width="2.5" height="6.8" rx="1.25"/>`,
+  },
   plus: {
     tone: "teal", body: CIRCLE, extra: `<path class="sl" d="M12 7.6v8.8M7.6 12h8.8"/>` },
   check: {

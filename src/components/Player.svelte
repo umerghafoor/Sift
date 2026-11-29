@@ -56,6 +56,7 @@
   let immersive = $state(false);
   let chromeVisible = $state(true);
   let passThrough = $state(false);
+  let showInfo = $state(false);
 
   let hudTimer: ReturnType<typeof setTimeout> | undefined;
   let chromeTimer: ReturnType<typeof setTimeout> | undefined;
@@ -376,10 +377,14 @@
       <span class="time">{formatTime(duration)}</span>
     </div>
 
-    <div class="info">
-      <div class="t">{item.title}</div>
-      <div class="c">{[item.channel, item.views, item.published].filter(Boolean).join(" · ")}</div>
-    </div>
+    {#if showInfo}
+      <div class="info clay-grow">
+        <div class="t">{item.title}</div>
+        <div class="c">{[item.channel, item.views, item.published].filter(Boolean).join(" · ")}</div>
+        {#if item.description}<p class="d">{item.description}</p>{/if}
+        {#if item.reason}<p class="r"><Icon name="sparkle" size={18} />{item.reason}</p>{/if}
+      </div>
+    {/if}
   </div>
 
   <aside class="side">
@@ -415,6 +420,14 @@
       </div>
 
       <div class="row pair">
+        <button
+          class:on={showInfo}
+          onclick={() => (showInfo = !showInfo)}
+          title="Video info"
+          aria-label="Video info"
+        >
+          <Icon name="info" size={32} />
+        </button>
         <button onclick={allowAdInteraction} title="Let me tap the ad (skip button)" aria-label="Skip ad">
           <Icon name="skipAd" size={34} />
         </button>
@@ -448,6 +461,8 @@
   .main {
     flex: 1;
     min-width: 0;
+    overflow-y: auto;
+    overscroll-behavior: contain;
     display: flex;
     flex-direction: column;
     align-items: center;
@@ -464,7 +479,28 @@
   }
   .info {
     width: min(100%, calc((100vh - 190px) * 16 / 9));
-    padding: 0 6px;
+    padding: 16px 20px;
+    background: var(--surface);
+    border-radius: 28px;
+    corner-shape: squircle;
+    box-shadow: var(--clay);
+  }
+  .info .t {
+    white-space: normal;
+  }
+  .d {
+    margin: 10px 0 0;
+    font-size: 14px;
+    color: var(--muted);
+    line-height: 1.45;
+  }
+  .r {
+    margin: 10px 0 0;
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    font-size: 13px;
+    color: var(--good);
   }
   .t {
     font-size: 18px;
@@ -493,7 +529,15 @@
     overflow: hidden;
     flex: none;
   }
-  .yt,
+  /* The embed is taller than the stage: the video still fills the stage, while
+     YouTube's own title/channel header and bottom bar fall into the cropped strips. */
+  .yt {
+    position: absolute;
+    left: 0;
+    right: 0;
+    top: -110px;
+    bottom: -110px;
+  }
   .yt :global(iframe) {
     position: absolute;
     inset: 0;
