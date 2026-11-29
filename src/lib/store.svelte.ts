@@ -97,6 +97,8 @@ class AppStore {
   }
   gptEnabled = $state(true);
   queue = $state.raw<FeedItem[]>([]);
+  /** Watch later list, shown as the first row of Home. */
+  watchLater = $state.raw<FeedItem[]>([]);
 
   private toastTimer: ReturnType<typeof setTimeout> | undefined;
 
@@ -141,6 +143,7 @@ class AppStore {
       this.stats = payload.stats;
       this.preset = payload.preset;
       this.posts = this.source === "home" && this.linkedinEnabled ? await api.getPosts() : [];
+      this.watchLater = this.source === "home" ? (await api.getFeed("watch_later", false)).items : [];
     } catch (e) {
       this.notify(String(e), true);
     }
@@ -186,6 +189,10 @@ class AppStore {
       const refreshed = await api.refreshFeed(this.source);
       if (!refreshed.loggedIn) this.notify("Not logged in to YouTube: this is a generic feed. See Accounts.", true);
       await this.load();
+      if (this.source === "home" && refreshed.loggedIn) {
+        await api.refreshFeed("watch_later").catch(() => {});
+        await this.load();
+      }
       if (linkedin) {
         this.syncSeq++;
         const li = await linkedin;
@@ -251,41 +258,73 @@ class AppStore {
    * a row of YouTube videos, then a row of LinkedIn posts (each post is two
    * columns wide). The LinkedIn page shows posts only.
    */
+  /** Home opens with a row of Watch later videos (when not searching/filtering). */
+  private get showWatchLater(): boolean {
+    return this.source === "home" && !this.results && !this.channel && !this.query.trim() && this.watchLater.length > 0;
+  }
+
   entriesFor(columns: number): FeedEntry[] {
+    if (!this.showWatchLater) return this.mixFor(columns, this.visibleItems);
+    const row = this.watchLater.slice(0, columns);
+    const ids = new Set(row.map((i) => i.id));
+    const rest = this.visibleItems.filter((i) => !ids.has(i.id));
+    return [
+      { kind: "label", text: "Watch later", icon: "watchLater" },
+      ...row.map((item, c): FeedEntry => ({ kind: "video", item, rowStart: c === 0 })),
+      { kind: "label", text: "For you", icon: "home" },
+      ...this.mixFor(columns, rest),
+    ];
+  }
+
+  private mixFor(columns: number, videos: FeedItem[]): FeedEntry[] {
     const perPostRow = Math.max(1, Math.floor(columns / 2));
     if (this.source === "linkedin") {
       return this.visiblePosts.map((post, i) => ({ kind: "post", post, rowStart: i % perPostRow === 0 }));
     }
-    const videos = this.visibleItems;
     const posts = this.source === "home" && !this.channel ? this.visiblePosts : [];
     if (!posts.length) return videos.map((item) => ({ kind: "video", item }));
 
-    // Post rows: wide posts, plus one video in the leftover column when the
-    // column count is odd (its slot moves along each row so rows look mixed).
-    const spare = columns > 1 && columns % 2 === 1;
+    // One column: a post after every few videos.
+    if (columns < 3) {
+      const every = columns === 1 ? 3 : 4;
+      const out: FeedEntry[] = [];
+      let p = 0;
+      videos.forEach((item, i) => {
+        out.push({ kind: "video", item, rowStart: columns === 2 && i % every === 0 });
+        if ((i + 1) % every === 0 && p < posts.length) out.push({ kind: "post", post: posts[p++], rowStart: true });
+      });
+      while (p < posts.length) out.push({ kind: "post", post: posts[p++], rowStart: true });
+      return out;
+    }
+
+    // Wider grids: posts are spread through the feed, one per row at most,
+    // sharing the row with videos. The post's slot moves from row to row and
+    // posts are spaced out evenly over the whole list.
+    const perRow = columns - 2; // videos beside a post
+    const spareRows = Math.max(0, Math.ceil((videos.length - posts.length * perRow) / columns));
+    const gap = Math.min(1, Math.floor(spareRows / Math.max(1, posts.length))); // video-only rows between post rows
+    const slots = [perRow, 0, Math.ceil(perRow / 2), 1, Math.max(0, perRow - 1)];
     const out: FeedEntry[] = [];
     let v = 0;
     let p = 0;
-    let postRow = 0;
+    let row = 0;
+    let since = 0; // video-only rows since the last post row (row 0 is always videos)
     while (v < videos.length || p < posts.length) {
-      for (let c = 0; c < columns && v < videos.length; c++) {
-        out.push({ kind: "video", item: videos[v++], rowStart: c === 0 });
-      }
-      if (p >= posts.length) continue;
-      const slots = perPostRow + (spare ? 1 : 0);
-      const videoSlot = spare ? [slots - 1, 0, Math.floor(slots / 2)][postRow % 3] : -1;
-      let first = true;
-      for (let c = 0; c < slots; c++) {
-        if (c === videoSlot) {
-          if (v >= videos.length) continue;
-          out.push({ kind: "video", item: videos[v++], rowStart: first });
-        } else {
-          if (p >= posts.length) continue;
-          out.push({ kind: "post", post: posts[p++], rowStart: first });
+      if (p < posts.length && (since >= gap || v >= videos.length) && row > 0) {
+        const at = Math.min(slots[p % slots.length], perRow);
+        let first = true;
+        for (let c = 0; c <= perRow; c++) {
+          if (c === at) out.push({ kind: "post", post: posts[p++], rowStart: first });
+          else if (v < videos.length) out.push({ kind: "video", item: videos[v++], rowStart: first });
+          else continue;
+          first = false;
         }
-        first = false;
+        since = 0;
+      } else {
+        for (let c = 0; c < columns && v < videos.length; c++) out.push({ kind: "video", item: videos[v++], rowStart: c === 0 });
+        since++;
       }
-      postRow++;
+      row++;
     }
     return out;
   }
@@ -310,7 +349,8 @@ class AppStore {
   }
 
   open(item: FeedItem) {
-    this.queue = this.visibleItems;
+    const inWatchLater = this.showWatchLater && this.watchLater.some((i) => i.id === item.id);
+    this.queue = inWatchLater ? this.watchLater : this.visibleItems;
     this.current = item;
     this.view = "player";
   }

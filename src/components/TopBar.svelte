@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { onMount } from "svelte";
+  import { clock } from "../lib/clock.svelte";
   import { store } from "../lib/store.svelte";
   import Icon from "./Icon.svelte";
 
@@ -7,15 +7,6 @@
   let { collapse = 0 }: { collapse?: number } = $props();
 
   let input: HTMLInputElement;
-  let now = $state(new Date());
-
-  onMount(() => {
-    const t = setInterval(() => (now = new Date()), 10_000);
-    return () => clearInterval(t);
-  });
-
-  const time = $derived(now.toLocaleTimeString([], { hour: "numeric", minute: "2-digit" }));
-  const date = $derived(now.toLocaleDateString([], { weekday: "short", day: "numeric", month: "short" }));
 
   function submit(e: SubmitEvent) {
     e.preventDefault();
@@ -51,10 +42,10 @@
     {/if}
   </form>
 
-  <!-- The bar's height is fixed, so resizing the clock never moves the feed. -->
-  <div class="clock" aria-label="Time" style="--c: {collapse}">
-    <span class="date">{date}</span>
-    <span class="time">{time}</span>
+  <!-- Small clock: fades in as the big one at the top of the feed scrolls away. -->
+  <div class="clock" aria-hidden={collapse < 0.5} style="--c: {collapse}">
+    <span class="date">{clock.shortDate}</span>
+    <span class="time">{clock.time}</span>
   </div>
 </div>
 
@@ -115,16 +106,18 @@
     font-size: 15px;
   }
   .top {
-    height: 84px;
-    padding-top: 8px;
+    gap: 0;
   }
   .clock {
     flex: none;
     display: flex;
     align-items: center;
-    gap: 14px;
-    padding-right: 4px;
+    gap: 12px;
     line-height: 1;
+    overflow: hidden;
+    max-width: calc(300px * var(--c));
+    padding-left: calc(16px * var(--c));
+    opacity: var(--c);
   }
   .time {
     font-weight: 700;
@@ -132,13 +125,13 @@
     color: var(--accent);
     font-variant-numeric: tabular-nums;
     white-space: nowrap;
-    font-size: calc(64px - 38px * var(--c));
+    font-size: 30px;
   }
   .date {
     font-weight: 600;
     color: var(--muted);
     white-space: nowrap;
     text-align: right;
-    font-size: calc(15px - 2px * var(--c));
+    font-size: 13px;
   }
 </style>

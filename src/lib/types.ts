@@ -83,7 +83,8 @@ export interface Post {
 /** `rowStart` forces the tile onto a new grid row. */
 export type FeedEntry =
   | { kind: "video"; item: FeedItem; rowStart?: boolean }
-  | { kind: "post"; post: Post; rowStart?: boolean };
+  | { kind: "post"; post: Post; rowStart?: boolean }
+  | { kind: "label"; text: string; icon: "watchLater" | "home" };
 
 export type Site = "youtube" | "gpt" | "linkedin";
 export type FeedSource = "home" | "subscriptions" | "history" | "watch_later";

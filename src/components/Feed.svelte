@@ -4,6 +4,7 @@
   import Icon from "./Icon.svelte";
   import PostCard from "./PostCard.svelte";
   import TopBar from "./TopBar.svelte";
+  import { clock } from "../lib/clock.svelte";
   import { pop } from "../lib/sound";
   import VideoCard from "./VideoCard.svelte";
 
@@ -110,7 +111,8 @@
       });
     }
     centerThumbs();
-    const first = rows[0]?.els ?? [];
+    // Column edges from the fullest row (the first may be a label or a post row).
+    const first = rows.reduce<HTMLElement[]>((a, r) => (r.els.length > a.length ? r.els : a), []);
     cols = first.map((el) => ({ left: el.offsetLeft, width: el.offsetWidth }));
   }
 
@@ -353,7 +355,7 @@
     queueCenter();
     const now = performance.now();
     const top = scroller.scrollTop;
-    const c = Math.min(1, Math.max(0, top / 160));
+    const c = Math.min(1, Math.max(0, (top - 40) / 120));
     if (c !== collapse && (Math.abs(c - collapse) > 0.02 || c === 0 || c === 1)) collapse = c;
     pullRows(top - prevTop);
     prevTop = top;
@@ -421,6 +423,11 @@
     onscroll={onScroll}
   >
     <div class="content" class:springing style="transform: translateY({stretch}px)">
+      <!-- Huge clock at the top of the list; scrolls away with it. -->
+      <div class="hero" aria-label="Time">
+        <span class="hero-time">{clock.time}</span>
+        <span class="hero-date">{clock.date}</span>
+      </div>
       {#if entries.length === 0}
         <div class="empty">
           {#if store.busy === "scraping"}
@@ -445,8 +452,10 @@
         </div>
       {:else}
         <div class="grid" bind:this={grid} style="--col-w: {colW}px">
-          {#each entries as entry, i (entry.kind === "video" ? entry.item.id : entry.post.id)}
-            {#if entry.kind === "video"}
+          {#each entries as entry, i (entry.kind === "video" ? entry.item.id : entry.kind === "post" ? entry.post.id : "label:" + entry.text)}
+            {#if entry.kind === "label"}
+              <div class="row-label"><Icon name={entry.icon} size={26} /><span>{entry.text}</span></div>
+            {:else if entry.kind === "video"}
               <VideoCard item={entry.item} index={i} rowStart={entry.rowStart} onopen={(it) => store.open(it)} />
             {:else}
               <PostCard
@@ -574,6 +583,36 @@
     to {
       transform: rotate(360deg);
     }
+  }
+  .row-label {
+    grid-column: 1 / -1;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    margin: 4px 0 -12px;
+    font-size: 20px;
+    font-weight: 700;
+    color: var(--accent);
+  }
+  .hero {
+    display: flex;
+    align-items: baseline;
+    flex-wrap: wrap;
+    gap: 4px 28px;
+    padding: 0 6px 18px;
+    line-height: 0.95;
+  }
+  .hero-time {
+    font-size: clamp(72px, 11vw, 168px);
+    font-weight: 800;
+    letter-spacing: -0.04em;
+    color: var(--accent);
+    font-variant-numeric: tabular-nums;
+  }
+  .hero-date {
+    font-size: clamp(20px, 2.2vw, 34px);
+    font-weight: 600;
+    color: var(--muted);
   }
   .grid {
     display: grid;
