@@ -1,5 +1,9 @@
 // Injected into the hidden linkedin.com window. Reads posts from the
 // logged-in feed (all post types; promoted posts are skipped).
+//
+// LinkedIn's markup uses scrambled class names, so this keys off its stable
+// data-view-name labels: feed-full-update (a post), feed-actor (author),
+// feed-actor-image, feed-commentary (text), feed-update-image (images).
 (() => {
   if (window.top !== window || window.__ytvInstalled) return;
   window.__ytvInstalled = true;
@@ -24,105 +28,116 @@
 
   window.addEventListener("load", () => setTimeout(() => invoke("bridge_ready"), 1200));
 
-  const loggedIn = () =>
-    !/\/(login|authwall|checkpoint|uas\/login)/.test(location.pathname) &&
-    !!document.querySelector("#global-nav, .global-nav, [data-test-global-nav]");
+  const POST = '[data-view-name="feed-full-update"]';
+  const view = (name) => `[data-view-name="${name}"]`;
 
-  // First matching element's visible text.
-  const pick = (root, selectors) => {
-    for (const sel of selectors) {
-      const el = root.querySelector(sel);
-      const t = el && (el.innerText || el.textContent || "").trim();
-      if (t) return t;
+  const loggedIn = () =>
+    !/\/(login|authwall|checkpoint|uas\/login|signup)/.test(location.pathname) &&
+    !!document.querySelector('[data-view-name^="navigation-"]');
+
+  const lines = (el) =>
+    (el ? el.innerText || "" : "")
+      .split("\n")
+      .map((l) => l.trim())
+      .filter(Boolean);
+
+  // Stable id from content (LinkedIn exposes no post id in the feed markup).
+  const hashId = (s) => {
+    let h = 2166136261;
+    for (let i = 0; i < s.length; i++) {
+      h ^= s.charCodeAt(i);
+      h = Math.imul(h, 16777619);
     }
-    return "";
+    return "li:" + (h >>> 0).toString(16);
   };
 
-  const clean = (t) => t.replace(/\n{3,}/g, "\n\n").replace(/[ \t]+\n/g, "\n").trim();
+  // Largest candidate from an <img>'s srcset (feed images default to tiny ones).
+  const bestSrc = (img) => {
+    const set = (img.getAttribute("srcset") || "")
+      .split(",")
+      .map((s) => s.trim().split(/\s+/))
+      .filter((p) => p[0])
+      .map(([url, w]) => ({ url, w: parseInt(w, 10) || 0 }))
+      .sort((a, b) => b.w - a.w);
+    return (set[0] && set[0].url) || img.currentSrc || img.src || "";
+  };
 
   const parse = (node) => {
-    const urn = node.getAttribute("data-urn") || node.getAttribute("data-id") || "";
-    if (!urn.startsWith("urn:li:activity:")) return null;
+    const head = (node.innerText || "").slice(0, 400);
+    if (/\bPromoted\b/.test(head)) return null;
 
-    const sub = pick(node, [
-      '.update-components-actor__sub-description span[aria-hidden="true"]',
-      ".update-components-actor__sub-description",
-    ]);
-    if (/promoted/i.test(sub)) return null;
+    const actor = node.querySelector(view("feed-actor"));
+    const author = lines(actor)[0]?.split("•")[0].trim() || "";
+    if (!author) return null;
 
-    const author = pick(node, [
-      '.update-components-actor__title span[aria-hidden="true"]',
-      '.update-components-actor__name span[aria-hidden="true"]',
-      ".update-components-actor__title",
-      ".update-components-actor__name",
-    ]).split("\n")[0];
-    const headline = pick(node, [
-      '.update-components-actor__description span[aria-hidden="true"]',
-      ".update-components-actor__description",
-    ]);
-    const avatarEl = node.querySelector(
-      ".update-components-actor__avatar img, .update-components-actor__image img, .update-components-actor img"
+    // Header block: name, headline, "1d • Follow".
+    const all = lines(node);
+    const at = all.findIndex((l) => l.startsWith(author));
+    const after = at >= 0 ? all.slice(at + 1, at + 5) : [];
+    const timeLine = after.find((l) => /^\d+\s*(s|m|h|d|w|mo|yr)\b/i.test(l)) || "";
+    const headline = after.find((l) => l !== timeLine && !/^(follow|connect|•)/i.test(l) && !/^•/.test(l)) || "";
+    const published = timeLine.split("•")[0].trim();
+
+    // Post text: outermost commentary blocks (hashtags are nested inside).
+    const commentaries = [...node.querySelectorAll(view("feed-commentary"))].filter(
+      (c) => !c.parentElement || !c.parentElement.closest(view("feed-commentary"))
     );
-    const text = clean(
-      pick(node, [
-        ".update-components-text",
-        ".feed-shared-update-v2__description",
-        ".feed-shared-inline-show-more-text",
-        ".feed-shared-text",
-      ]).replace(/…\s*(see )?more\s*$/i, "")
-    );
+    const text = commentaries
+      .map((c) => (c.innerText || "").replace(/…\s*more\s*$/i, "").trim())
+      .filter(Boolean)
+      .join("\n\n")
+      .replace(/\n{3,}/g, "\n\n");
 
-    const images = Array.from(
-      node.querySelectorAll(
-        ".update-components-image img, .feed-shared-image img, .update-components-article__image img, .update-components-article img"
-      )
-    )
-      .map((i) => i.currentSrc || i.src)
-      .filter((src) => /^https:/.test(src));
+    const avatarImg = node.querySelector(view("feed-actor-image") + " img");
+    const images = [...node.querySelectorAll(view("feed-update-image") + " img")]
+      .map(bestSrc)
+      .filter((u) => /^https:/.test(u));
+    const posterImg = [...node.querySelectorAll("img")].find((i) => /videocover/.test(i.src));
+    const hasVideo = !!node.querySelector("video") || !!posterImg;
+    const profile = actor && actor.closest("a[href]") ? actor.closest("a[href]").href : "";
+    const profileLink =
+      profile || [...node.querySelectorAll('a[href*="/in/"], a[href*="/company/"]')].map((a) => a.href)[0] || "";
 
-    const video = node.querySelector("video, .update-components-linkedin-video");
-    const poster = (node.querySelector("video") && node.querySelector("video").poster) || "";
-    const articleTitle = pick(node, [".update-components-article__title", ".update-components-article__meta"]);
-
-    if (!author && !text && !images.length) return null;
+    if (!text && !images.length && !hasVideo) return null;
     return {
-      id: urn,
+      id: hashId(author + "|" + text.slice(0, 200) + "|" + (images[0] || "")),
       author,
       headline,
-      avatar: avatarEl && /^https:/.test(avatarEl.src) ? avatarEl.src : "",
-      text: articleTitle && !text.includes(articleTitle) ? clean(text + "\n\n" + articleTitle) : text,
+      avatar: avatarImg && /^https:/.test(avatarImg.src) ? avatarImg.src : "",
+      text,
       images: [...new Set(images)].slice(0, 6),
-      hasVideo: !!video,
-      poster: /^https:/.test(poster) ? poster : "",
-      link: "https://www.linkedin.com/feed/update/" + urn + "/",
-      published: sub.split("•")[0].trim(),
+      hasVideo,
+      poster: posterImg ? posterImg.src : "",
+      link: profileLink || "https://www.linkedin.com/feed/",
+      published,
     };
   };
 
   window.__ytvRun = async (jobId, p) => {
     try {
       if (p.kind === "status") {
+        await sleep(1500);
         return report(jobId, true, { loggedIn: loggedIn(), detail: location.href });
       }
 
+      for (let i = 0; i < 40 && !document.querySelector(POST); i++) await sleep(250);
       if (!loggedIn()) return report(jobId, true, { posts: [], loggedIn: false });
 
       const max = p.maxItems || 40;
       const posts = new Map();
       const collect = () => {
-        for (const node of document.querySelectorAll(
-          '[data-urn^="urn:li:activity:"], [data-id^="urn:li:activity:"]'
-        )) {
-          const urn = node.getAttribute("data-urn") || node.getAttribute("data-id");
-          if (posts.has(urn)) continue;
+        for (const node of document.querySelectorAll(POST)) {
+          if (node.__ytvSeen) continue;
           const post = parse(node);
-          if (post) posts.set(urn, post);
+          if (!post) {
+            // Re-check later in case it was still rendering.
+            if ((node.innerText || "").length > 200) node.__ytvSeen = true;
+            continue;
+          }
+          node.__ytvSeen = true;
+          if (!posts.has(post.id)) posts.set(post.id, post);
         }
       };
-
-      for (let i = 0; i < 40 && !document.querySelector('[data-urn^="urn:li:activity:"], [data-id^="urn:li:activity:"]'); i++) {
-        await sleep(250);
-      }
 
       let stagnant = 0;
       let last = -1;
