@@ -56,7 +56,7 @@
   {#each visible as site (site.id)}
     {@const s = status[site.id]}
     {@const st = siteState(s)}
-    <div class="card glass clay-grow" style="--grow-delay: {visible.indexOf(site) * 70}ms">
+    <div class="card clay-grow" style="--grow-delay: {visible.indexOf(site) * 70}ms">
       <div class="site">
         <Icon name={site.icon} size={40} />
         <h2>{site.name}</h2>
@@ -106,9 +106,8 @@
     align-items: center;
     justify-content: space-between;
     gap: 16px;
-    background: var(--surface);
+    background: var(--surface-solid);
     border-radius: 34px;
-    corner-shape: squircle;
     box-shadow: var(--clay);
     padding: 16px 16px 16px 22px;
   }

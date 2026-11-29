@@ -7,7 +7,6 @@
   import Drawer from "./components/Drawer.svelte";
   import Feed from "./components/Feed.svelte";
   import FeedControls from "./components/FeedControls.svelte";
-  import IconDefs from "./components/IconDefs.svelte";
   import Filters from "./components/Filters.svelte";
   import Icon from "./components/Icon.svelte";
   import Player from "./components/Player.svelte";
@@ -74,15 +73,6 @@
 
 <svelte:window onkeydown={onKey} />
 
-<IconDefs />
-
-<!-- Soft colored blobs behind the glass. -->
-<div class="scene" aria-hidden="true">
-  <span class="blob b1"></span>
-  <span class="blob b2"></span>
-  <span class="blob b3"></span>
-  <span class="blob b4"></span>
-</div>
 
 <div class="app">
   <main>
@@ -140,7 +130,7 @@
   {/if}
 
   {#if store.toast}
-    <div class="toast glass clay-grow" class:error={store.toast.error} role="status">{store.toast.text}</div>
+    <div class="toast clay-grow" class:error={store.toast.error} role="status">{store.toast.text}</div>
   {/if}
 </div>
 
@@ -192,10 +182,12 @@
   .bar.big {
     width: 196px;
   }
+  /* Expanded: label on the left, icon tile on the right. */
   .bar.big :global(button) {
-    min-height: 76px;
-    justify-content: flex-start;
-    padding: 0 18px;
+    min-height: 64px;
+    flex-direction: row-reverse;
+    justify-content: space-between;
+    padding: 0 10px 0 18px;
   }
   .bar.big :global(.ic) {
     width: 42px;
@@ -204,73 +196,16 @@
   .bar.big :global(.lbl) {
     display: inline;
   }
-  .scene {
-    position: fixed;
-    inset: 0;
-    z-index: -1;
-    overflow: hidden;
-    pointer-events: none;
-  }
-  .blob {
-    position: absolute;
-    border-radius: 50%;
-    will-change: transform;
-    animation: drift 38s ease-in-out infinite alternate;
-  }
-  .b1 {
-    width: 46vmax;
-    height: 46vmax;
-    left: -12vmax;
-    top: -14vmax;
-    background: radial-gradient(circle, rgba(150, 175, 225, 0.55), transparent 68%);
-  }
-  .b2 {
-    width: 40vmax;
-    height: 40vmax;
-    right: -10vmax;
-    top: 10vh;
-    background: radial-gradient(circle, rgba(165, 182, 236, 0.5), transparent 68%);
-    animation-duration: 46s;
-    animation-delay: -12s;
-  }
-  .b3 {
-    width: 38vmax;
-    height: 38vmax;
-    left: 25vw;
-    bottom: -20vmax;
-    background: radial-gradient(circle, rgba(168, 206, 238, 0.5), transparent 68%);
-    animation-duration: 52s;
-    animation-delay: -20s;
-  }
-  .b4 {
-    width: 18vmax;
-    height: 18vmax;
-    left: 55vw;
-    top: 18vh;
-    background: radial-gradient(circle, rgba(255, 255, 255, 0.6), transparent 70%);
-    animation-duration: 30s;
-  }
-  @keyframes drift {
-    to {
-      transform: translate(6vmax, 4vmax) scale(1.08);
-    }
-  }
-  @media (prefers-reduced-motion: reduce) {
-    .blob {
-      animation: none;
-    }
-  }
   .toast {
     position: absolute;
     left: 50%;
     bottom: 24px;
     transform: translateX(-50%);
     max-width: min(90vw, 700px);
-    background: var(--surface);
-    color: var(--text);
+    background: var(--accent);
+    color: #fff;
     padding: 16px 26px;
     border-radius: var(--radius);
-    corner-shape: squircle;
     box-shadow: var(--clay);
     z-index: 30;
   }

@@ -124,7 +124,7 @@
 
   <div class="settings">
     {#each [["feed_max_items", "sync", "Videos per sync", 20, 10, 200], ["judge_batch_size", "chat", "Videos per ChatGPT message", 5, 5, 50], ["judge_max_per_run", "sparkle", "Max judged per run", 25, 25, 500]] as const as [key, icon, label, step, min, max], i (key)}
-      <div class="setting glass clay-grow" style="--grow-delay: {120 + i * 60}ms" title={label}>
+      <div class="setting clay-grow" style="--grow-delay: {120 + i * 60}ms" title={label}>
         <Icon name={icon} />
         <div class="stepper">
           <button onclick={() => changeSetting(key, -step, min, max)} aria-label="Less">-</button>
@@ -154,16 +154,6 @@
     display: flex;
     align-items: center;
     gap: 6px;
-  }
-  .chip.on {
-    background: linear-gradient(150deg, var(--accent-2), var(--accent));
-    box-shadow: var(--clay-blue);
-    color: #fff;
-    font-weight: 600;
-    --ic-body: url(#ytv-white);
-    --ic-edge: #b9cbef;
-    --ic-sym: url(#ytv-blue);
-    --ic-sym-solid: #5d7fbd;
   }
   .buttons button {
     min-width: 88px;
@@ -202,9 +192,8 @@
     display: flex;
     justify-content: space-between;
     align-items: center;
-    background: var(--surface);
+    background: var(--surface-solid);
     border-radius: 34px;
-    corner-shape: squircle;
     box-shadow: var(--clay);
     padding: 10px 10px 10px 22px;
   }

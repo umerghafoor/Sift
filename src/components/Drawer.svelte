@@ -30,7 +30,7 @@
 <svelte:window onkeydown={(e) => e.key === "Escape" && store.menuOpen && close()} />
 
 <aside class="drawer" class:open={store.menuOpen} aria-hidden={!store.menuOpen} inert={!store.menuOpen}>
-  <div class="inner glass">
+  <div class="inner panel-dark">
     <div class="head">
       <h2>YT Viewr</h2>
     </div>
@@ -134,9 +134,7 @@
     height: calc(100% - 28px);
     margin: 14px 0 14px 12px;
     border-radius: 40px;
-    corner-shape: squircle;
-    background: var(--surface);
-    box-shadow: var(--clay);
+        box-shadow: var(--clay);
     padding: 18px 14px;
     display: flex;
     flex-direction: column;
@@ -165,10 +163,9 @@
     margin-bottom: 8px;
   }
   .stats div {
-    background: var(--surface);
+    background: rgba(255, 255, 255, 0.12);
     box-shadow: var(--clay-sm);
     border-radius: 24px;
-    corner-shape: squircle;
     padding: 10px 4px;
     text-align: center;
   }
@@ -185,7 +182,16 @@
     flex-direction: column;
     gap: 4px;
   }
+  .inner {
+    --ic-body: #fff;
+    --ic-sym: var(--accent);
+    --ic-sym-solid: var(--accent);
+  }
+  .head h2 {
+    color: #fff;
+  }
   .group button {
+    color: #fff;
     display: flex;
     align-items: center;
     gap: 14px;
@@ -197,6 +203,11 @@
     text-align: left;
   }
   .group button.on {
+    background: var(--surface);
+    color: var(--accent);
+    --ic-body: var(--accent);
+    --ic-sym: #fff;
+    --ic-sym-solid: #fff;
     box-shadow: var(--clay-in);
     background: var(--accent-soft);
     color: var(--accent);
@@ -208,14 +219,13 @@
     height: 34px;
     flex: none;
     border-radius: 999px;
-    background: var(--surface-2);
+    background: rgba(255, 255, 255, 0.25);
     box-shadow: var(--clay-in);
     position: relative;
     transition: background 0.2s;
   }
   .switch.on {
-    background: linear-gradient(150deg, var(--accent-2), var(--accent));
-    box-shadow: var(--clay-blue);
+    background: var(--accent-2);
   }
   .knob {
     position: absolute;

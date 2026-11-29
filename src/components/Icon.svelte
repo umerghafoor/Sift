@@ -1,52 +1,39 @@
 <script lang="ts">
-  import { icons, tones, type IconName } from "../lib/icons";
+  import { icons, type IconName } from "../lib/icons";
 
   let { name, size = 32 }: { name: IconName; size?: number } = $props();
 
   const def = $derived(icons[name]);
-  const tone = $derived(`--tone-body: url(#ytv-${def.tone}); --tone-edge: ${tones[def.tone].edge}`);
 </script>
 
-<svg class="ic" viewBox="0 0 24 24" width={size} height={size} style={tone} aria-hidden="true">
+<svg class="ic" viewBox="0 0 24 24" width={size} height={size} aria-hidden="true">
   {#if "under" in def}{@html def.under}{/if}
-  <path class="e" d={def.body} transform="translate(0 1.2)" />
   <path class="b" d={def.body} />
-  <path class="h" d={def.body} />
   {@html def.extra}
 </svg>
 
 <style>
+  /* Flat icons: one solid body color, white symbols, bright-blue accents. */
   .ic {
     display: block;
     flex: none;
     overflow: visible;
   }
-  .e,
   .b {
+    fill: var(--ic-body);
+    stroke: var(--ic-body);
     stroke-width: 1.6;
     stroke-linejoin: round;
   }
-  .e {
-    fill: var(--ic-edge, var(--tone-edge));
-    stroke: var(--ic-edge, var(--tone-edge));
-  }
-  .b {
-    fill: var(--ic-body, var(--tone-body));
-    stroke: var(--ic-body, var(--tone-body));
-  }
-  .h {
-    fill: url(#ytv-shine);
-  }
   .ic :global(.s) {
-    fill: var(--ic-sym, url(#ytv-white));
+    fill: var(--ic-sym);
   }
   .ic :global(.a) {
-    fill: url(#ytv-orange);
+    fill: var(--ic-accent);
   }
   .ic :global(.gl) {
-    fill: rgba(255, 255, 255, 0.55);
-    stroke: rgba(255, 255, 255, 0.95);
-    stroke-width: 0.8;
+    fill: var(--ic-accent);
+    opacity: 0.55;
   }
   .ic :global(.sl),
   .ic :global(.as),
@@ -58,20 +45,18 @@
     stroke-linejoin: round;
   }
   .ic :global(.sl) {
-    stroke: var(--ic-sym-solid, #fff);
+    stroke: var(--ic-sym-solid);
   }
-  .ic :global(.as) {
-    stroke: #df9b5f;
-  }
+  .ic :global(.as),
   .ic :global(.gs) {
-    stroke: #79ad86;
+    stroke: var(--ic-accent);
   }
   .ic :global(.rs) {
-    stroke: #d4737a;
+    stroke: var(--danger);
     stroke-width: 2.4;
   }
   .ic :global(.t) {
-    fill: var(--ic-sym-solid, #fff);
+    fill: var(--ic-sym-solid);
     font: 800 7px "Segoe UI", system-ui, sans-serif;
     text-anchor: middle;
   }

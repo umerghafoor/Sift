@@ -35,7 +35,7 @@
   // Column edges, used to place static rounded "corner caps" at the viewport
   // edges so cut-off cards look rounded without any per-frame repaint.
   let cols = $state<{ left: number; width: number }[]>([]);
-  const CAP = 30; // matches --radius on thumbnails
+  const CAP = 14; // matches --radius on thumbnails
   let resizing = $state(false);
   let wrapW = $state(0);
   let wrapH = $state(0);
@@ -299,7 +299,6 @@
     margin: 12px 0 12px 12px;
     overflow: hidden;
     border-radius: var(--radius);
-    corner-shape: squircle;
     mask-size: 100% 100%;
     mask-repeat: no-repeat;
   }
@@ -329,7 +328,7 @@
     width: 52px;
     height: 52px;
     border-radius: 50%;
-    background: var(--surface);
+    background: var(--surface-solid);
     display: grid;
     place-items: center;
     box-shadow: var(--clay);

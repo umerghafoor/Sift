@@ -1,32 +1,33 @@
 :root {
-  --bg: #dfe4ec;
-  --surface: rgba(255, 255, 255, 0.46);
-  --surface-solid: #f3f5fa;
-  --surface-2: #e4e8ef;
-  --border: #c9d0dc;
-  --text: #2b3344;
-  --muted: #6c7588;
-  --accent: #5d7fbd;
-  --accent-2: #86a0d2;
-  --accent-soft: #d9e0ec;
-  --good: #6b9c7c;
-  --warn: #b48a52;
-  --danger: #c56d72;
+  /* Blue flat theme. */
+  --bg: #edf6fb;
+  --surface: #c9e8fb;
+  --surface-solid: #ffffff;
+  --surface-2: #dff1fc;
+  --border: #b4dcf6;
+  --text: #0f3d6b;
+  --muted: #4f7396;
+  --accent: #0d5ba3;
+  --accent-2: #29b0f0;
+  --accent-soft: #c9e8fb;
+  --good: #1f9d74;
+  --warn: #c9871f;
+  --danger: #e0534f;
 
-  /* Claymorphism: puffy, soft-lit surfaces. */
-  --clay:
-    inset 0 0 0 1.5px rgba(255, 255, 255, 0.7), inset 0 4px 7px rgba(255, 255, 255, 0.75),
-    inset 0 -6px 12px rgba(55, 70, 100, 0.1);
-  --clay-sm:
-    inset 0 0 0 1.5px rgba(255, 255, 255, 0.7), inset 0 3px 5px rgba(255, 255, 255, 0.75),
-    inset 0 -4px 8px rgba(55, 70, 100, 0.1);
-  /* Glassmorphism: frosted blur for larger static panels. */
-  --glass-blur: blur(22px) saturate(160%);
-  --clay-in: inset 0 3px 8px rgba(55, 70, 100, 0.16), inset 0 -2px 3px rgba(255, 255, 255, 0.7);
-  --clay-blue: inset 0 4px 6px rgba(255, 255, 255, 0.4), inset 0 -6px 12px rgba(30, 45, 80, 0.35);
+  /* Flat: no depth. Kept as tokens so components stay theme-agnostic. */
+  --clay: none;
+  --clay-sm: none;
+  --clay-in: none;
+  --clay-blue: none;
+  --glass-blur: none;
 
+  /* Flat icons: dark tile, white symbol, bright accent. */
+  --ic-body: var(--accent);
+  --ic-sym: #fff;
+  --ic-sym-solid: #fff;
+  --ic-accent: var(--accent-2);
 
-  --radius: 30px;
+  --radius: 14px;
   --tap: 56px;
   color-scheme: light;
 }
@@ -37,7 +38,7 @@
 }
 
 html {
-  background: linear-gradient(140deg, #d3def4 0%, #dae1f5 50%, #e1e4f4 100%) fixed;
+  background: var(--bg);
 }
 
 html,
@@ -59,25 +60,24 @@ body {
 
 button {
   font: inherit;
-  color: inherit;
+  font-weight: 600;
+  color: var(--accent);
   min-height: var(--tap);
   min-width: var(--tap);
   padding: 0 24px;
   border: none;
   border-radius: var(--radius);
-  corner-shape: squircle;
   background: var(--surface);
-  box-shadow: var(--clay-sm);
   cursor: pointer;
   touch-action: manipulation;
   transform: var(--btn-deform, none);
   transition:
     transform 0.5s cubic-bezier(0.3, 1.7, 0.5, 1),
-    box-shadow 0.15s,
-    background 0.15s;
+    background 0.15s,
+    color 0.15s;
 }
 
-/* Clay icons: deform under the finger, jiggle back on release (see lib/squish.ts). */
+/* Icons deform under the finger, jiggle back on release (see lib/squish.ts). */
 button .ic {
   transform: var(--ic-deform, none);
   transform-origin: 50% 70%;
@@ -90,18 +90,15 @@ button.squishing .ic {
   transition-timing-function: ease-out;
 }
 
-/* Sections grow in like soft clay. */
+/* Sections grow in when they appear. */
 @keyframes clay-grow {
   0% {
     opacity: 0;
-    transform: scale(0.88, 0.8);
+    transform: scale(0.92);
   }
-  55% {
+  60% {
     opacity: 1;
-    transform: scale(1.03, 1.05);
-  }
-  78% {
-    transform: scale(0.99, 0.98);
+    transform: scale(1.02);
   }
   100% {
     transform: none;
@@ -109,7 +106,7 @@ button.squishing .ic {
 }
 
 .clay-grow {
-  animation: clay-grow 0.5s cubic-bezier(0.3, 1.2, 0.5, 1) backwards;
+  animation: clay-grow 0.4s cubic-bezier(0.3, 1.2, 0.5, 1) backwards;
   animation-delay: var(--grow-delay, 0s);
 }
 
@@ -123,52 +120,44 @@ button.squishing .ic {
   }
 }
 
-button:active:not(:disabled),
-button.on {
-  box-shadow: var(--clay-in);
-  background: var(--accent-soft);
-  color: var(--accent);
+button:active:not(:disabled) {
+  background: var(--border);
+}
+
+/* Active / selected and primary: solid dark blue, icon tile flips to white. */
+button.on,
+button.primary {
+  background: var(--accent);
+  color: #fff;
+  --ic-body: #fff;
+  --ic-sym: var(--accent);
+  --ic-sym-solid: var(--accent);
+}
+
+button.on:active:not(:disabled),
+button.primary:active:not(:disabled) {
+  background: #0a4a86;
 }
 
 button:disabled {
   opacity: 0.5;
   cursor: default;
-  box-shadow: none;
-  --ic-body: url(#ytv-gray);
-  --ic-edge: #7f8ca3;
-}
-
-button.primary {
-  background: linear-gradient(150deg, var(--accent-2), var(--accent));
-  color: #fff;
-  font-weight: 600;
-  box-shadow: var(--clay-blue);
-  --ic-body: url(#ytv-white);
-  --ic-edge: #b9cbef;
-  --ic-sym: url(#ytv-blue);
-  --ic-sym-solid: #5d7fbd;
-}
-
-button.primary:active:not(:disabled) {
-  background: linear-gradient(150deg, var(--accent), var(--accent-2));
-  box-shadow: inset 4px 5px 10px rgba(30, 45, 80, 0.4);
-  color: #fff;
+  --ic-body: #8fb3d3;
+  --ic-accent: #b8d3e8;
 }
 
 button.danger {
   color: var(--danger);
-  --ic-body: url(#ytv-rose);
-  --ic-edge: #97526e;
+  --ic-body: var(--danger);
 }
 
 input,
 textarea {
   font: inherit;
   color: var(--text);
-  background: rgba(255, 255, 255, 0.28);
-  border: 3px solid rgba(255, 255, 255, 0.95);
-  border-radius: 28px;
-  corner-shape: squircle;
+  background: #fff;
+  border: 2px solid var(--border);
+  border-radius: var(--radius);
   padding: 16px 18px;
   width: 100%;
   user-select: text;
@@ -184,7 +173,7 @@ textarea::placeholder {
 input:focus,
 textarea:focus {
   outline: none;
-  border-color: var(--accent-2);
+  border-color: var(--accent);
 }
 
 h1,
@@ -202,7 +191,22 @@ h3 {
   border-radius: 6px;
 }
 
-.glass {
-  backdrop-filter: var(--glass-blur);
-  -webkit-backdrop-filter: var(--glass-blur);
+/* Dark-blue panel: light text, pale buttons stay readable. */
+.panel-dark {
+  background: var(--accent);
+  color: #fff;
+  --text: #fff;
+  --muted: rgba(255, 255, 255, 0.72);
+  --slider-rail: rgba(255, 255, 255, 0.22);
+  --slider-fill: var(--accent-2);
+}
+
+.panel-dark button.primary {
+  background: var(--accent-2);
+  --ic-sym: var(--accent-2);
+  --ic-sym-solid: var(--accent-2);
+}
+
+.panel-dark button.primary:active:not(:disabled) {
+  background: #1a96d4;
 }

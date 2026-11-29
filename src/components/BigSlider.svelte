@@ -113,8 +113,7 @@
     width: 100%;
     height: calc(var(--h) / 3);
     border-radius: 999px;
-    background: var(--surface);
-    box-shadow: var(--clay-in);
+    background: var(--slider-rail, var(--surface));
     overflow: hidden;
   }
   .vertical .rail {
@@ -123,14 +122,14 @@
   }
   .fill {
     height: 100%;
-    background: linear-gradient(90deg, var(--accent-2), var(--accent));
+    background: var(--slider-fill, var(--accent));
   }
   .vertical .fill {
     position: absolute;
     left: 0;
     right: 0;
     bottom: 0;
-    background: linear-gradient(0deg, var(--accent), var(--accent-2));
+    background: var(--slider-fill, var(--accent));
   }
   .thumb {
     position: absolute;
@@ -140,8 +139,7 @@
     transform: translate(-50%, -50%);
     border-radius: 50%;
     background: #fff;
-    box-shadow: inset 0 3px 4px #fff, inset 0 -5px 9px rgba(55, 70, 100, 0.2);
-    outline: 3px solid var(--accent);
+    outline: 3px solid var(--slider-fill, var(--accent));
     transition: width 0.1s, height 0.1s;
     pointer-events: none;
   }

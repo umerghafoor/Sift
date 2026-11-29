@@ -69,7 +69,6 @@
     position: relative;
     aspect-ratio: 16 / 9;
     border-radius: var(--radius);
-    corner-shape: squircle;
     overflow: hidden;
     background: var(--surface-2);
   }
@@ -87,7 +86,6 @@
     color: #fff;
     padding: 2px 9px;
     border-radius: 10px;
-    corner-shape: squircle;
     font-size: 14px;
     font-weight: 600;
     font-variant-numeric: tabular-nums;
@@ -96,7 +94,7 @@
     position: absolute;
     left: 12px;
     top: 12px;
-    background: var(--good);
+    background: var(--accent-2);
     color: #fff;
     font-weight: 700;
     font-size: 14px;

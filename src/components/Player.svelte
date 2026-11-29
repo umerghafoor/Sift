@@ -378,7 +378,7 @@
     </div>
 
     {#if showInfo}
-      <div class="info glass clay-grow">
+      <div class="info clay-grow">
         <div class="t">{item.title}</div>
         <div class="c">{[item.channel, item.views, item.published].filter(Boolean).join(" · ")}</div>
         {#if item.description}<p class="d">{item.description}</p>{/if}
@@ -393,7 +393,7 @@
         <Icon name="back" />
       </button>
     </div>
-    <div class="panel glass">
+    <div class="panel panel-dark">
       <div class="ctrls">
       <div class="row transport">
         <button onclick={onprev} aria-label="Previous video"><Icon name="prev" size={40} /></button>
@@ -488,9 +488,8 @@
   .info {
     width: min(100%, calc((100vh - 190px) * 16 / 9));
     padding: 16px 20px;
-    background: var(--surface);
+    background: var(--surface-solid);
     border-radius: 28px;
-    corner-shape: squircle;
     box-shadow: var(--clay);
   }
   .info .t {
@@ -533,7 +532,6 @@
     aspect-ratio: 16 / 9;
     background: #000;
     border-radius: var(--radius);
-    corner-shape: squircle;
     overflow: hidden;
     flex: none;
   }
@@ -602,9 +600,7 @@
     min-height: 0;
   }
   .panel {
-    background: var(--surface);
     border-radius: 40px;
-    corner-shape: squircle;
     box-shadow: var(--clay);
     padding: 18px;
     display: flex;
@@ -729,10 +725,9 @@
   }
   .immersive .progress,
   .immersive .side {
-    --ic-body: url(#ytv-white);
-    --ic-edge: #b9cbef;
-    --ic-sym: url(#ytv-blue);
-    --ic-sym-solid: #5d7fbd;
+    --ic-body: #fff;
+    --ic-sym: var(--accent);
+    --ic-sym-solid: var(--accent);
     --clay-sm: none;
     --surface: rgba(255, 255, 255, 0.14);
     --surface-2: rgba(255, 255, 255, 0.28);
@@ -761,8 +756,7 @@
     width: 370px;
   }
   .immersive .panel {
-    background: rgba(12, 16, 24, 0.55);
-    backdrop-filter: blur(14px);
+    background: rgba(13, 91, 163, 0.88);
     box-shadow: none;
   }
   .immersive .topbar button,
