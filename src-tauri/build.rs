@@ -14,6 +14,7 @@ const COMMANDS: &[&str] = &[
     "hide_site",
     "save_progress",
     "get_progress",
+    "video_details",
     "bridge_ready",
     "bridge_report",
     "bridge_progress",

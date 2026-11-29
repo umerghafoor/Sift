@@ -22,7 +22,12 @@
   const busy = $derived(!!store.busy);
   const pull = $derived(Math.max(0, stretch));
   const armed = $derived(pull >= TRIGGER);
-  const indicatorY = $derived(busy ? 22 : pull - 50);
+  // Android-style pull indicator: a ring that fills as you pull, then spins.
+  const RING = 81.7; // circumference of r=13
+  const progress = $derived(Math.min(1, pull / TRIGGER));
+  const indicatorY = $derived(busy ? 24 : pull * 0.85 - 44);
+  const indicatorScale = $derived(busy ? 1 : 0.55 + 0.45 * progress);
+  const arcOffset = $derived(busy ? RING * 0.28 : RING * (1 - progress * 0.82));
 
   // Lazy rows: each row trails the scroll by an amount that grows with its
   // distance from the finger, then glides back (no overshoot), so the list looks pulled.
@@ -238,17 +243,20 @@
 </script>
 
 <div class="wrap" style="mask-image: {mask}; -webkit-mask-image: {mask}">
-  {#if pull > 4 || busy}
+  {#if pull > 2 || busy || springing}
     <div
       class="indicator"
       class:armed
-      class:spin={busy}
+      class:busy
       class:springing
-      style="transform: translate(-50%, {indicatorY}px) rotate({pull * 3}deg); opacity: {busy
+      style="transform: translate(-50%, {indicatorY}px) scale({indicatorScale}); opacity: {busy
         ? 1
-        : Math.min(1, pull / TRIGGER)}"
+        : Math.min(1, pull / 28)}"
     >
-      <Icon name="sync" size={30} />
+      <svg class="ring" viewBox="0 0 40 40" style="transform: rotate({busy ? 0 : pull * 2.6 - 90}deg)">
+        <circle class="track" cx="20" cy="20" r="13" />
+        <circle class="arc" cx="20" cy="20" r="13" style="stroke-dashoffset: {arcOffset}" />
+      </svg>
     </div>
   {/if}
 
@@ -326,25 +334,50 @@
     top: 0;
     left: 50%;
     z-index: 5;
-    width: 52px;
-    height: 52px;
+    width: 48px;
+    height: 48px;
     border-radius: 50%;
     background: var(--surface-solid);
+    border: 2px solid var(--border);
     display: grid;
     place-items: center;
-    box-shadow: var(--clay);
     pointer-events: none;
+    will-change: transform, opacity;
   }
   .indicator.springing {
-    transition: transform 0.35s ease, opacity 0.25s;
+    transition:
+      transform 0.42s cubic-bezier(0.22, 0.61, 0.36, 1),
+      opacity 0.25s;
   }
-  .indicator.armed {
-    background: var(--accent-soft);
+  .ring {
+    width: 32px;
+    height: 32px;
   }
-  .indicator.spin :global(svg) {
-    animation: spin 0.9s linear infinite;
+  .track,
+  .arc {
+    fill: none;
+    stroke-width: 4;
   }
-  @keyframes spin {
+  .track {
+    stroke: var(--surface);
+  }
+  .arc {
+    stroke: var(--accent);
+    stroke-linecap: round;
+    stroke-dasharray: 81.7;
+    transition: stroke 0.2s;
+  }
+  .armed .arc,
+  .busy .arc {
+    stroke: var(--accent-2);
+  }
+  .busy .ring {
+    animation: ring-spin 0.8s linear infinite;
+  }
+  @keyframes ring-spin {
+    from {
+      transform: rotate(0deg);
+    }
     to {
       transform: rotate(360deg);
     }

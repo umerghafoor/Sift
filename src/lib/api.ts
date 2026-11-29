@@ -7,6 +7,7 @@ import type {
   FeedSource,
   Site,
   SiteStatus,
+  VideoDetails,
 } from "./types";
 
 export const getFeed = (source: FeedSource, onlyKept: boolean) =>
@@ -26,6 +27,8 @@ export const setSetting = (key: string, value: string) => invoke<void>("set_sett
 export const siteStatus = (site: Site) => invoke<SiteStatus>("site_status", { site });
 export const showSite = (site: Site) => invoke<void>("show_site", { site });
 export const hideSite = (site: Site) => invoke<void>("hide_site", { site });
+
+export const videoDetails = (id: string) => invoke<VideoDetails>("video_details", { id });
 
 export const saveProgress = (videoId: string, position: number, duration: number) =>
   invoke<void>("save_progress", { videoId, position, duration });

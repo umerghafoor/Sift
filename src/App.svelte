@@ -110,6 +110,9 @@
   {#if store.view !== "player"}
     <Drawer />
     <aside class="bar" class:big={bigBar}>
+      <!-- Re-keyed on resize so the new layout fades in instead of jumping mid-animation. -->
+      {#key bigBar}
+      <div class="bar-inner">
       <button
         class:on={store.menuOpen}
         onclick={() => (store.menuOpen = !store.menuOpen)}
@@ -133,6 +136,8 @@
         <Icon name={fullscreen.on ? "fullscreenExit" : "fullscreen"} />
         <span class="lbl">{fullscreen.on ? "Exit" : "Fullscreen"}</span>
       </button>
+      </div>
+      {/key}
     </aside>
   {/if}
 
@@ -154,11 +159,27 @@
   .bar {
     width: 84px;
     flex: none;
+    padding: 16px 12px;
+    overflow-y: auto;
+    overflow-x: hidden;
+  }
+  .bar-inner {
+    min-height: 100%;
     display: flex;
     flex-direction: column;
     gap: 14px;
-    padding: 16px 12px;
-    overflow-y: auto;
+    animation: bar-in 0.26s ease-out 0.08s backwards;
+  }
+  @keyframes bar-in {
+    from {
+      opacity: 0;
+      transform: translateX(12px);
+    }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .bar-inner {
+      animation: none;
+    }
   }
   .bar :global(button) {
     display: flex;
@@ -189,6 +210,8 @@
   /* Expanded: big, vertically centered targets; label left, icon tile right. */
   .bar.big {
     width: 260px;
+  }
+  .bar.big .bar-inner {
     justify-content: center;
     gap: 16px;
   }

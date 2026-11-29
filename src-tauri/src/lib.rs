@@ -51,6 +51,16 @@ fn selftest(app: tauri::AppHandle, mode: String) {
                     Err(e) => log::error!("selftest feed failed: {e}"),
                 }
             }
+            "details" => match scraper::details(&app, &jobs, arg).await {
+                Ok(d) => log::info!(
+                    "selftest: channel={} views={} published={} description={:?}",
+                    d.channel,
+                    d.views,
+                    d.published,
+                    d.description.chars().take(160).collect::<String>()
+                ),
+                Err(e) => log::error!("selftest details failed: {e}"),
+            },
             "status" => {
                 for site in [Site::YouTube, Site::Gpt] {
                     match scraper::status(&app, &jobs, site).await {
@@ -93,6 +103,7 @@ pub fn run() {
             commands::hide_site,
             commands::save_progress,
             commands::get_progress,
+            commands::video_details,
             webjob::bridge_ready,
             webjob::bridge_report,
             webjob::bridge_progress,

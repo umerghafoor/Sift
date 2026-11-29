@@ -120,6 +120,19 @@ pub struct FilterSummary {
     pub remaining: i64,
 }
 
+#[derive(Debug, Clone, Default, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct VideoDetails {
+    #[serde(default)]
+    pub description: String,
+    #[serde(default)]
+    pub channel: String,
+    #[serde(default)]
+    pub views: String,
+    #[serde(default)]
+    pub published: String,
+}
+
 #[derive(Debug, Clone, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct SiteStatus {

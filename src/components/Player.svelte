@@ -1,6 +1,7 @@
 <script lang="ts">
   import { onDestroy, onMount, untrack } from "svelte";
-  import { saveProgress } from "../lib/api";
+  import { saveProgress, videoDetails } from "../lib/api";
+  import type { VideoDetails } from "../lib/types";
   import { fullscreen } from "../lib/fullscreen.svelte";
   import { formatTime, loadYouTubeApi, PlayerState } from "../lib/ytapi";
   import type { FeedItem } from "../lib/types";
@@ -56,7 +57,32 @@
   let immersive = $state(false);
   let chromeVisible = $state(true);
   let passThrough = $state(false);
-  let showInfo = $state(false);
+  let showInfo = $state(true);
+  let details = $state<VideoDetails | null>(null);
+  let moreDesc = $state(false);
+  let detailsFor = "";
+
+  $effect(() => {
+    const id = item.id;
+    untrack(() => {
+      if (id === detailsFor) return;
+      detailsFor = id;
+      details = null;
+      moreDesc = false;
+      videoDetails(id)
+        .then((d) => {
+          if (detailsFor === id) details = d;
+        })
+        .catch(() => {});
+    });
+  });
+
+  const description = $derived(details?.description || item.description);
+  const meta = $derived(
+    [details?.channel || item.channel, details?.views || item.views, details?.published || item.published]
+      .filter(Boolean)
+      .join(" · ")
+  );
 
   let hudTimer: ReturnType<typeof setTimeout> | undefined;
   let chromeTimer: ReturnType<typeof setTimeout> | undefined;
@@ -366,6 +392,8 @@
       <span class="time">{formatTime(shownTime)}</span>
       <BigSlider
         label="Progress"
+        thin
+        height={44}
         value={progressFraction}
         disabled={!ready || duration <= 0}
         oninput={(f) => (scrub = f * duration)}
@@ -380,8 +408,13 @@
     {#if showInfo}
       <div class="info clay-grow">
         <div class="t">{item.title}</div>
-        <div class="c">{[item.channel, item.views, item.published].filter(Boolean).join(" · ")}</div>
-        {#if item.description}<p class="d">{item.description}</p>{/if}
+        <div class="c">{meta}</div>
+        {#if description}
+          <p class="d" class:clamp={!moreDesc}>{description}</p>
+          <button class="more" onclick={() => (moreDesc = !moreDesc)}>{moreDesc ? "Less" : "More"}</button>
+        {:else if !details}
+          <p class="d">Loading description...</p>
+        {/if}
         {#if item.reason}<p class="r"><Icon name="sparkle" size={18} />{item.reason}</p>{/if}
       </div>
     {/if}
@@ -390,45 +423,46 @@
   <aside class="side">
     <div class="topbar">
       <button onclick={() => (immersive ? setImmersive(false) : onclose())} aria-label="Back" title="Back">
-        <Icon name="back" />
+        <Icon name="back" size={34} />
+      </button>
+      <span class="spacer"></span>
+      <button
+        class:on={showInfo}
+        onclick={() => (showInfo = !showInfo)}
+        title="Video info"
+        aria-label="Video info"
+      >
+        <Icon name="info" size={34} />
+      </button>
+      <button onclick={() => setImmersive(!immersive)} title="Fullscreen (F)" aria-label="Fullscreen">
+        <Icon name={immersive ? "fullscreenExit" : "fullscreen"} size={34} />
       </button>
     </div>
     <div class="panel panel-dark">
       <div class="ctrls">
       <div class="row transport">
-        <button onclick={onprev} aria-label="Previous video"><Icon name="prev" size={40} /></button>
+        <button onclick={onprev} aria-label="Previous video"><Icon name="prev" size={44} /></button>
         <button class="play primary" onclick={toggle} aria-label={playing ? "Pause" : "Play"}>
           <Icon name={playing ? "pause" : "play"} size={54} />
         </button>
-        <button onclick={onnext} aria-label="Next video"><Icon name="next" size={40} /></button>
+        <button onclick={onnext} aria-label="Next video"><Icon name="next" size={44} /></button>
       </div>
 
       <div class="row pair">
         <button class="skip" onclick={() => seekBy(-10)} aria-label="Back 10 seconds">
-          <Icon name="rewind" size={32} /><small>10</small>
+          <Icon name="rewind" size={36} /><small>10</small>
         </button>
         <button class="skip" onclick={() => seekBy(10)} aria-label="Forward 10 seconds">
-          <Icon name="forward" size={32} /><small>10</small>
+          <Icon name="forward" size={36} /><small>10</small>
         </button>
       </div>
 
       <div class="row pair">
-        <button
-          class:on={showInfo}
-          onclick={() => (showInfo = !showInfo)}
-          title="Video info"
-          aria-label="Video info"
-        >
-          <Icon name="info" size={32} />
-        </button>
         <button onclick={allowAdInteraction} title="Let me tap the ad (skip button)" aria-label="Skip ad">
-          <Icon name="skipAd" size={34} />
-        </button>
-        <button onclick={() => setImmersive(!immersive)} title="Fullscreen (F)" aria-label="Fullscreen">
-          <Icon name={immersive ? "fullscreenExit" : "fullscreen"} size={30} />
+          <Icon name="skipAd" size={36} />
         </button>
         <button onclick={toggleMute} aria-label={muted ? "Unmute" : "Mute"}>
-          <Icon name={muted || volume === 0 ? "mute" : "volume"} size={30} />
+          <Icon name={muted || volume === 0 ? "mute" : "volume"} size={36} />
         </button>
       </div>
       </div>
@@ -478,9 +512,14 @@
   }
   .topbar {
     display: flex;
+    gap: 12px;
+  }
+  .topbar .spacer {
+    flex: 1;
   }
   .topbar button {
-    width: 76px;
+    width: 80px;
+    height: 68px;
     padding: 0;
     display: grid;
     place-items: center;
@@ -500,6 +539,22 @@
     font-size: 14px;
     color: var(--muted);
     line-height: 1.45;
+    white-space: pre-line;
+    user-select: text;
+    -webkit-user-select: text;
+  }
+  .d.clamp {
+    display: -webkit-box;
+    -webkit-line-clamp: 4;
+    line-clamp: 4;
+    -webkit-box-orient: vertical;
+    overflow: hidden;
+  }
+  .more {
+    min-height: 40px;
+    margin-top: 6px;
+    padding: 0 16px;
+    font-size: 14px;
   }
   .r {
     margin: 10px 0 0;
@@ -636,21 +691,19 @@
     justify-content: center;
     padding: 0;
   }
-  .transport {
-    justify-content: space-between;
-  }
   .transport button {
-    width: 64px;
-    height: 80px;
+    flex: 1;
+    min-width: 0;
+    height: 96px;
   }
   .transport .play {
-    width: 104px;
-    height: 96px;
+    flex: 1.5;
+    height: 104px;
   }
   .pair button {
     flex: 1;
     min-width: 0;
-    height: 72px;
+    height: 80px;
   }
   .skip {
     flex-direction: column;

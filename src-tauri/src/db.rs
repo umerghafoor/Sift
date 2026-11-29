@@ -206,6 +206,14 @@ impl Db {
         Ok(videos.len())
     }
 
+    pub fn set_description(&self, video_id: &str, description: &str) -> Result<()> {
+        self.lock().execute(
+            "UPDATE videos SET description = ?2 WHERE id = ?1",
+            params![video_id, description],
+        )?;
+        Ok(())
+    }
+
     pub fn prune(&self, older_than_days: i64) -> Result<usize> {
         let cutoff = now() - older_than_days * 86_400;
         let conn = self.lock();

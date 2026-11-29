@@ -8,6 +8,8 @@
     height?: number;
     label?: string;
     vertical?: boolean;
+    /** Minimal look: thin line + small dot (touch area stays large). */
+    thin?: boolean;
   }
   let {
     value = 0,
@@ -17,6 +19,7 @@
     height = 72,
     label = "",
     vertical = false,
+    thin = false,
   }: Props = $props();
 
   let outer: HTMLDivElement;
@@ -57,6 +60,7 @@
 <div
   class="slider"
   class:vertical
+  class:thin
   class:disabled
   class:dragging
   bind:this={outer}
@@ -149,6 +153,19 @@
   .slider.dragging .thumb {
     width: calc(var(--h) * 0.78);
     height: calc(var(--h) * 0.78);
+  }
+  .thin .rail {
+    height: 6px;
+  }
+  .thin .thumb {
+    width: 18px;
+    height: 18px;
+    background: var(--slider-fill, var(--accent));
+    outline: 4px solid #fff;
+  }
+  .thin.dragging .thumb {
+    width: 26px;
+    height: 26px;
   }
   .slider.disabled {
     opacity: 0.4;

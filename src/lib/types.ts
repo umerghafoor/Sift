@@ -51,6 +51,13 @@ export interface SiteStatus {
   detail: string;
 }
 
+export interface VideoDetails {
+  description: string;
+  channel: string;
+  views: string;
+  published: string;
+}
+
 export type Site = "youtube" | "gpt";
 export type FeedSource = "home" | "subscriptions" | "history" | "watch_later";
 export type View = "feed" | "player" | "filters" | "connections";

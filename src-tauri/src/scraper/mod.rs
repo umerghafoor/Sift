@@ -6,7 +6,7 @@ use tauri::AppHandle;
 
 use crate::{
     error::Result,
-    models::{FeedSource, SiteStatus, Video},
+    models::{FeedSource, SiteStatus, Video, VideoDetails},
     webjob::{Site, WebJobs},
 };
 
@@ -33,6 +33,14 @@ pub async fn fetch_feed(
             json!({ "kind": "feed", "maxItems": max_items }),
             Duration::from_secs(150),
         )
+        .await?;
+    Ok(serde_json::from_value(data)?)
+}
+
+/// Full description and channel for one video, read from its watch page.
+pub async fn details(app: &AppHandle, jobs: &WebJobs, id: &str) -> Result<VideoDetails> {
+    let data = jobs
+        .run(app, Site::YouTube, None, json!({ "kind": "details", "id": id }), Duration::from_secs(30))
         .await?;
     Ok(serde_json::from_value(data)?)
 }

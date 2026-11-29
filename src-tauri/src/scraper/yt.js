@@ -124,10 +124,43 @@
 
   window.addEventListener("load", () => setTimeout(() => invoke("bridge_ready"), 800));
 
+  // Pull the JSON object assigned to `name` out of a watch page's HTML.
+  const extractObject = (html, name) => {
+    const at = html.indexOf(name);
+    if (at < 0) return null;
+    const start = html.indexOf("{", at);
+    let depth = 0;
+    let inStr = false;
+    for (let i = start; i < html.length; i++) {
+      const c = html[i];
+      if (inStr) {
+        if (c === "\\") i++;
+        else if (c === '"') inStr = false;
+      } else if (c === '"') inStr = true;
+      else if (c === "{") depth++;
+      else if (c === "}" && --depth === 0) return JSON.parse(html.slice(start, i + 1));
+    }
+    return null;
+  };
+
   window.__ytvRun = async (jobId, p) => {
     try {
       if (p.kind === "status") {
         return report(jobId, true, { loggedIn: loggedIn(), detail: location.href });
+      }
+
+      if (p.kind === "details") {
+        const res = await origFetch("/watch?v=" + encodeURIComponent(p.id), { credentials: "include" });
+        const pr = extractObject(await res.text(), "ytInitialPlayerResponse =");
+        if (!pr) throw new Error("video details not found");
+        const d = pr.videoDetails || {};
+        const mf = (pr.microformat && pr.microformat.playerMicroformatRenderer) || {};
+        return report(jobId, true, {
+          description: d.shortDescription || "",
+          channel: d.author || "",
+          views: d.viewCount ? Number(d.viewCount).toLocaleString() + " views" : "",
+          published: (mf.publishDate || "").slice(0, 10),
+        });
       }
 
       const max = p.maxItems || 60;

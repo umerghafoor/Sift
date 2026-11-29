@@ -182,13 +182,12 @@ h3 {
   margin: 0;
 }
 
-::-webkit-scrollbar {
-  width: 10px;
-  height: 10px;
+/* Touch-first: no visible scrollbars (scrolling still works). */
+* {
+  scrollbar-width: none;
 }
-::-webkit-scrollbar-thumb {
-  background: var(--border);
-  border-radius: 6px;
+::-webkit-scrollbar {
+  display: none;
 }
 
 /* Dark-blue panel: light text, pale buttons stay readable. */

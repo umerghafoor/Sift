@@ -6,7 +6,7 @@ use crate::{
     db::Db,
     error::{AppError, Result},
     filter,
-    models::{FeedPayload, FeedSource, FilterSummary, Preset, RefreshSummary, SiteStatus},
+    models::{FeedPayload, FeedSource, FilterSummary, Preset, RefreshSummary, SiteStatus, VideoDetails},
     scraper,
     webjob::{self, Site, WebJobs},
 };
@@ -153,4 +153,22 @@ pub fn save_progress(
 #[tauri::command]
 pub fn get_progress(db: State<'_, Db>, video_id: String) -> Result<f64> {
     db.get_progress(&video_id)
+}
+
+#[tauri::command]
+pub async fn video_details(
+    app: AppHandle,
+    db: State<'_, Db>,
+    jobs: State<'_, WebJobs>,
+    id: String,
+) -> Result<VideoDetails> {
+    let valid = id.len() == 11 && id.bytes().all(|b| b.is_ascii_alphanumeric() || b == b'-' || b == b'_');
+    if !valid {
+        return Err(AppError::msg("invalid video id"));
+    }
+    let details = scraper::details(&app, &jobs, &id).await?;
+    if !details.description.is_empty() {
+        db.set_description(&id, &details.description)?;
+    }
+    Ok(details)
 }

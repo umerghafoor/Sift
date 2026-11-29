@@ -20,6 +20,7 @@
     "allow-show-site",
     "allow-hide-site",
     "allow-save-progress",
-    "allow-get-progress"
+    "allow-get-progress",
+    "allow-video-details"
   ]
 }
