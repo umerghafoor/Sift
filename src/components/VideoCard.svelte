@@ -48,6 +48,10 @@
     background: transparent;
     transform: scale(0.97);
   }
+  .card,
+  .card:active:not(:disabled) {
+    box-shadow: none;
+  }
   .card.compact {
     width: 260px;
     flex: none;
@@ -59,8 +63,10 @@
     position: relative;
     aspect-ratio: 16 / 9;
     border-radius: var(--radius);
+    corner-shape: squircle;
     overflow: hidden;
     background: var(--surface-2);
+    box-shadow: var(--clay);
   }
   img {
     width: 100%;

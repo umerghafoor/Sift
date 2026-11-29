@@ -316,6 +316,7 @@ impl Db {
             ("judge_batch_size", "25"),
             ("judge_max_per_run", "150"),
             ("feed_mode", "kept"),
+            ("gpt_enabled", "1"),
         ]
         .into_iter()
         .map(|(k, v)| (k.to_string(), v.to_string()))

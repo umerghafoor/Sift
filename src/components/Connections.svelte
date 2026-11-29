@@ -1,11 +1,14 @@
 <script lang="ts">
+  import { onMount } from "svelte";
   import * as api from "../lib/api";
+  import type { IconName } from "../lib/icons";
   import { store } from "../lib/store.svelte";
   import type { Site, SiteStatus } from "../lib/types";
+  import Icon from "./Icon.svelte";
 
-  const sites: { id: Site; name: string; why: string }[] = [
-    { id: "youtube", name: "YouTube", why: "Your home feed is read from your logged-in YouTube session." },
-    { id: "gpt", name: "ChatGPT", why: "Videos are judged by sending them to your ChatGPT account (no API key)." },
+  const sites: { id: Site; name: string; icon: IconName }[] = [
+    { id: "youtube", name: "YouTube", icon: "youtube" },
+    { id: "gpt", name: "ChatGPT", icon: "chat" },
   ];
 
   let status = $state<Partial<Record<Site, SiteStatus | "checking" | "error">>>({});
@@ -36,117 +39,127 @@
     await check(site);
   }
 
-  function label(s: (typeof status)[Site]): string {
-    if (!s) return "Not checked";
-    if (s === "checking") return "Checking...";
-    if (s === "error") return "Check failed";
-    return s.loggedIn ? "Logged in" : "Not logged in";
+  function siteState(s: (typeof status)[Site]): "ok" | "bad" | "wait" {
+    if (!s || s === "checking") return "wait";
+    if (s === "error") return "bad";
+    return s.loggedIn ? "ok" : "bad";
   }
+
+  const visible = $derived(sites.filter((s) => s.id !== "gpt" || store.gptEnabled));
+
+  onMount(() => {
+    for (const s of visible) void check(s.id);
+  });
 </script>
 
 <section class="conn">
-  <h1>Connections</h1>
-  <p class="hint">
-    The app browses YouTube and ChatGPT in hidden windows that keep your login. Log in once here. Sessions are stored
-    locally on this PC.
-  </p>
-
-  {#each sites as site (site.id)}
+  {#each visible as site (site.id)}
     {@const s = status[site.id]}
+    {@const st = siteState(s)}
     <div class="card">
-      <div class="top">
-        <div>
-          <h2>{site.name}</h2>
-          <div class="why">{site.why}</div>
-        </div>
-        <div
-          class="badge"
-          class:ok={typeof s === "object" && s.loggedIn}
-          class:bad={s === "error" || (typeof s === "object" && !s.loggedIn)}
-        >
-          {label(s)}
-        </div>
+      <div class="site">
+        <Icon name={site.icon} size={40} />
+        <h2>{site.name}</h2>
+        <span class="dot {st}" title={st === "ok" ? "Logged in" : st === "bad" ? "Not logged in" : "Checking"}>
+          {#if st === "ok"}<Icon name="check" size={18} />{/if}
+        </span>
       </div>
-      {#if typeof s === "object" && !s.loggedIn}<div class="detail">{s.detail}</div>{/if}
       <div class="buttons">
         {#if open[site.id]}
-          <button class="primary" onclick={() => done(site.id)}>Done, hide window</button>
+          <button class="primary" onclick={() => done(site.id)} title="Done" aria-label="Done">
+            <Icon name="check" />
+          </button>
         {:else}
-          <button class="primary" onclick={() => openLogin(site.id)}>Open {site.name} window</button>
+          <button class="primary" onclick={() => openLogin(site.id)} title="Log in" aria-label="Log in">
+            <Icon name="login" />
+          </button>
         {/if}
-        <button onclick={() => check(site.id)} disabled={s === "checking"}>Check status</button>
+        <button
+          class:spin={s === "checking"}
+          onclick={() => check(site.id)}
+          disabled={s === "checking"}
+          title="Check"
+          aria-label="Check status"
+        >
+          <Icon name="sync" />
+        </button>
       </div>
     </div>
   {/each}
 
-  <div class="note">
-    Automating these sites goes against their terms of service. Use at your own risk, preferably with an account you
-    can afford to lose. Google may refuse sign-in inside an embedded window. If that happens, the feed stays
-    generic (not personal).
-  </div>
+  <p class="note">Unofficial automation. Use at your own risk.</p>
 </section>
 
 <style>
   .conn {
     height: 100%;
     overflow-y: auto;
-    padding: 20px 24px 120px;
-    max-width: 900px;
+    padding: 24px;
+    max-width: 700px;
     margin: 0 auto;
-  }
-  .hint {
-    color: var(--muted);
-    margin: 8px 0 20px;
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
   }
   .card {
-    background: var(--surface);
-    border-radius: var(--radius);
-    padding: 20px;
-    margin-bottom: 16px;
-  }
-  .top {
     display: flex;
+    align-items: center;
     justify-content: space-between;
     gap: 16px;
-    align-items: flex-start;
+    background: var(--surface);
+    border-radius: 34px;
+    corner-shape: squircle;
+    box-shadow: var(--clay);
+    padding: 16px 16px 16px 22px;
   }
-  .why {
-    color: var(--muted);
-    font-size: 16px;
-    margin-top: 4px;
+  .site {
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    color: var(--accent);
   }
-  .badge {
-    flex: none;
-    padding: 6px 16px;
-    border-radius: 999px;
-    background: var(--surface-2);
-    font-size: 15px;
-    font-weight: 600;
+  .site h2 {
+    color: var(--text);
+    font-size: 22px;
   }
-  .badge.ok {
+  .dot {
+    width: 26px;
+    height: 26px;
+    border-radius: 50%;
+    display: grid;
+    place-items: center;
+    color: #fff;
+  }
+  .dot.ok {
     background: var(--good);
-    color: #fff;
   }
-  .badge.bad {
+  .dot.bad {
     background: var(--danger);
-    color: #fff;
   }
-  .detail {
-    color: var(--warn);
-    font-size: 14px;
-    margin-top: 10px;
-    word-break: break-all;
+  .dot.wait {
+    background: var(--surface-2);
   }
   .buttons {
     display: flex;
-    gap: 12px;
-    flex-wrap: wrap;
-    margin-top: 16px;
+    gap: 10px;
+  }
+  .buttons button {
+    display: grid;
+    place-items: center;
+    padding: 0 18px;
+  }
+  .spin :global(svg) {
+    animation: spin 1s linear infinite;
+  }
+  @keyframes spin {
+    to {
+      transform: rotate(360deg);
+    }
   }
   .note {
     color: var(--muted);
-    font-size: 15px;
-    line-height: 1.45;
-    margin-top: 24px;
+    font-size: 14px;
+    text-align: center;
+    margin-top: 8px;
   }
 </style>

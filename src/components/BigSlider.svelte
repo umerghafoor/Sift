@@ -89,7 +89,8 @@
     width: 100%;
     height: calc(var(--h) / 3);
     border-radius: 999px;
-    background: var(--surface-2);
+    background: var(--surface);
+    box-shadow: var(--clay-in);
     overflow: hidden;
   }
   .fill {
@@ -103,7 +104,9 @@
     height: calc(var(--h) * 0.62);
     transform: translate(-50%, -50%);
     border-radius: 50%;
-    background: var(--accent);
+    background: var(--surface);
+    box-shadow: inset 0 3px 4px #fff, inset 0 -5px 9px rgba(30, 60, 130, 0.2);
+    outline: 3px solid var(--accent);
     transition: width 0.1s, height 0.1s;
     pointer-events: none;
   }

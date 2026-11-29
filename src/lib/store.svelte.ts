@@ -12,6 +12,8 @@ class AppStore {
   progress = $state({ done: 0, total: 0 });
   toast = $state<{ text: string; error: boolean } | null>(null);
   current = $state<FeedItem | null>(null);
+  menuOpen = $state(false);
+  gptEnabled = $state(true);
   queue = $state.raw<FeedItem[]>([]);
 
   private toastTimer: ReturnType<typeof setTimeout> | undefined;
@@ -20,7 +22,20 @@ class AppStore {
     await listen<{ done: number; total: number }>("filter-progress", (e) => {
       this.progress = e.payload;
     });
+    try {
+      this.gptEnabled = (await api.getSettings()).gpt_enabled !== "0";
+    } catch {}
     await this.load();
+  }
+
+  async setGptEnabled(on: boolean) {
+    try {
+      await api.setSetting("gpt_enabled", on ? "1" : "0");
+      this.gptEnabled = on;
+      await this.load();
+    } catch (e) {
+      this.notify(String(e), true);
+    }
   }
 
   notify(text: string, error = false) {
@@ -31,7 +46,7 @@ class AppStore {
 
   async load() {
     try {
-      const payload = await api.getFeed(!this.showAll);
+      const payload = await api.getFeed(this.gptEnabled && !this.showAll);
       this.items = payload.items;
       this.stats = payload.stats;
       this.preset = payload.preset;
@@ -52,7 +67,7 @@ class AppStore {
       const refreshed = await api.refreshFeed();
       if (!refreshed.loggedIn) this.notify("Not logged in to YouTube: this is a generic feed. See Connections.", true);
       await this.load();
-      await this.judge();
+      if (this.gptEnabled) await this.judge();
     } catch (e) {
       this.notify(String(e), true);
     } finally {
@@ -61,7 +76,7 @@ class AppStore {
   }
 
   async filter() {
-    if (this.busy) return;
+    if (this.busy || !this.gptEnabled) return;
     try {
       await this.judge();
     } catch (e) {
@@ -80,6 +95,17 @@ class AppStore {
     } finally {
       await this.load();
     }
+  }
+
+  async usePreset(id: number) {
+    try {
+      await api.setActivePreset(id);
+      await this.load();
+    } catch (e) {
+      this.notify(String(e), true);
+      return;
+    }
+    if (this.gptEnabled && this.stats.pending > 0) void this.filter();
   }
 
   open(item: FeedItem) {

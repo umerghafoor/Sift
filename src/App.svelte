@@ -2,28 +2,21 @@
   import { onMount } from "svelte";
   import { fullscreen } from "./lib/fullscreen.svelte";
   import { store } from "./lib/store.svelte";
-  import type { View } from "./lib/types";
   import Connections from "./components/Connections.svelte";
+  import Drawer from "./components/Drawer.svelte";
   import Feed from "./components/Feed.svelte";
+  import FeedControls from "./components/FeedControls.svelte";
+  import IconDefs from "./components/IconDefs.svelte";
   import Filters from "./components/Filters.svelte";
+  import Icon from "./components/Icon.svelte";
   import Player from "./components/Player.svelte";
-
-  const tabs: { id: View; label: string; icon: string }[] = [
-    { id: "feed", label: "Feed", icon: "M4 6h7v5H4zm9 0h7v5h-7zM4 13h7v5H4zm9 0h7v5h-7z" },
-    { id: "filters", label: "Filters", icon: "M3 5h18l-7 8v6l-4-2v-4z" },
-    {
-      id: "connections",
-      label: "Accounts",
-      icon: "M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8zm0 2c-3.3 0-8 1.7-8 5v1h16v-1c0-3.3-4.7-5-8-5z",
-    },
-  ];
 
   function onKey(e: KeyboardEvent) {
     if (store.view === "player") return;
     if (e.key === "F11") {
       e.preventDefault();
       void fullscreen.toggle();
-    } else if (e.key === "Escape" && fullscreen.on) {
+    } else if (e.key === "Escape" && fullscreen.on && !store.menuOpen) {
       void fullscreen.set(false);
     }
   }
@@ -36,27 +29,9 @@
 
 <svelte:window onkeydown={onKey} />
 
-<div class="app">
-  {#if store.view !== "player"}
-    <nav>
-      {#each tabs as tab (tab.id)}
-        <button class:on={store.view === tab.id} onclick={() => (store.view = tab.id)}>
-          <svg viewBox="0 0 24 24"><path d={tab.icon} /></svg>
-          <span>{tab.label}</span>
-        </button>
-      {/each}
-      <button class="fs" onclick={() => fullscreen.toggle()} aria-label="Toggle fullscreen">
-        <svg viewBox="0 0 24 24">
-          {#if fullscreen.on}
-            <path d="M5 16h3v3h2v-5H5v2zm3-8H5v2h5V5H8v3zm6 11h2v-3h3v-2h-5v5zm2-11V5h-2v5h5V8h-3z" />
-          {:else}
-            <path d="M7 14H5v5h5v-2H7v-3zm-2-4h2V7h3V5H5v5zm12 7h-3v2h5v-5h-2v3zM14 5v2h3v3h2V5h-5z" />
-          {/if}
-        </svg>
-      </button>
-    </nav>
-  {/if}
+<IconDefs />
 
+<div class="app">
   <main>
     {#if store.view === "player" && store.current}
       <Player
@@ -76,6 +51,32 @@
     {/if}
   </main>
 
+  {#if store.view !== "player"}
+    <Drawer />
+    <aside class="bar">
+      <button
+        class:on={store.menuOpen}
+        onclick={() => (store.menuOpen = !store.menuOpen)}
+        title="Menu"
+        aria-label="Toggle menu"
+      >
+        <Icon name={store.menuOpen ? "close" : "menu"} />
+      </button>
+
+      {#if store.view === "feed"}
+        <FeedControls />
+      {:else}
+        <button onclick={() => (store.view = "feed")} title="Back to feed" aria-label="Back to feed">
+          <Icon name="grid" />
+        </button>
+      {/if}
+
+      <button class="fs" onclick={() => fullscreen.toggle()} title="Fullscreen (F11)" aria-label="Fullscreen">
+        <Icon name={fullscreen.on ? "fullscreenExit" : "fullscreen"} />
+      </button>
+    </aside>
+  {/if}
+
   {#if store.toast}
     <div class="toast" class:error={store.toast.error} role="status">{store.toast.text}</div>
   {/if}
@@ -91,41 +92,27 @@
     flex: 1;
     min-width: 0;
   }
-  nav {
-    width: 88px;
+  .bar {
+    width: 84px;
     flex: none;
     display: flex;
     flex-direction: column;
-    gap: 6px;
-    padding: 12px 8px;
-    background: var(--surface);
+    gap: 14px;
+    padding: 16px 12px;
+    background: var(--bg);
+    overflow-y: auto;
   }
-  nav button {
+  .bar :global(button) {
     display: flex;
-    flex-direction: column;
     align-items: center;
     justify-content: center;
-    gap: 4px;
-    min-height: 68px;
-    padding: 6px 0;
-    font-size: 13px;
-    background: transparent;
-    color: var(--muted);
+    width: 100%;
+    min-width: 0;
+    min-height: 60px;
+    padding: 0;
   }
-  nav button.on {
-    background: var(--accent-soft);
-    color: var(--accent);
-    font-weight: 600;
-  }
-  nav button.fs {
+  .bar .fs {
     margin-top: auto;
-    min-height: 56px;
-  }
-  nav svg {
-    width: 28px;
-    height: 28px;
-    fill: currentColor;
-    display: block;
   }
   .toast {
     position: absolute;
@@ -133,13 +120,16 @@
     bottom: 24px;
     transform: translateX(-50%);
     max-width: min(90vw, 700px);
-    background: var(--text);
-    color: #fff;
-    padding: 14px 24px;
+    background: var(--surface);
+    color: var(--text);
+    padding: 16px 26px;
     border-radius: var(--radius);
+    corner-shape: squircle;
+    box-shadow: var(--clay);
     z-index: 30;
   }
   .toast.error {
     background: var(--danger);
+    color: #fff;
   }
 </style>

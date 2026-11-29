@@ -3,6 +3,7 @@
   import * as api from "../lib/api";
   import { store } from "../lib/store.svelte";
   import type { Preset } from "../lib/types";
+  import Icon from "./Icon.svelte";
 
   let presets = $state<Preset[]>([]);
   let selectedId = $state<number | null>(null);
@@ -78,46 +79,57 @@
 </script>
 
 <section class="filters">
-  <h1>Filters</h1>
-  <p class="hint">
-    A preset is the prompt ChatGPT uses to decide which videos in your feed you actually see. Changing the prompt
-    re-judges your videos.
-  </p>
-
   <div class="chips">
     {#each presets as p (p.id)}
       <button class="chip" class:on={p.id === selectedId} onclick={() => select(p)}>
-        {p.name}{#if p.id === store.preset?.id}<span class="dot"></span>{/if}
+        {#if p.id === store.preset?.id}<Icon name="check" size={20} />{/if}{p.name}
       </button>
     {/each}
-    <button class="chip" onclick={startNew}>+ New</button>
+    <button class="chip" onclick={startNew} title="New preset" aria-label="New preset"><Icon name="plus" /></button>
   </div>
 
   <div class="editor">
-    <input bind:value={name} placeholder="Preset name" />
-    <textarea
-      bind:value={prompt}
-      rows="8"
-      placeholder="Describe what you want to see and what to reject. Example: only deep technical content about Rust and systems programming; no news, no drama."
-    ></textarea>
+    <input bind:value={name} placeholder="Name" />
+    <textarea bind:value={prompt} rows="8" placeholder="Show me... / Hide..."></textarea>
     <div class="buttons">
-      <button class="primary" disabled={!dirty || !name.trim() || !prompt.trim()} onclick={save}>Save</button>
-      <button disabled={dirty || selectedId === null || isActive} onclick={activate}>
-        {isActive ? "Active preset" : "Use this preset"}
+      <button
+        class="primary"
+        disabled={!dirty || !name.trim() || !prompt.trim()}
+        onclick={save}
+        title="Save"
+        aria-label="Save"
+      >
+        <Icon name="check" />
       </button>
-      <button class="danger" disabled={selectedId === null || presets.length <= 1} onclick={remove}>Delete</button>
+      <button
+        class:on={isActive}
+        disabled={dirty || selectedId === null || isActive}
+        onclick={activate}
+        title="Use this preset"
+        aria-label="Use this preset"
+      >
+        <Icon name="play" />
+      </button>
+      <button
+        class="danger"
+        disabled={selectedId === null || presets.length <= 1}
+        onclick={remove}
+        title="Delete"
+        aria-label="Delete"
+      >
+        <Icon name="trash" />
+      </button>
     </div>
   </div>
 
-  <h2>Sync limits</h2>
   <div class="settings">
-    {#each [["feed_max_items", "Videos per sync", 20, 10, 200], ["judge_batch_size", "Videos per ChatGPT message", 5, 5, 50], ["judge_max_per_run", "Max judged per run", 25, 25, 500]] as [key, label, step, min, max] (key)}
-      <div class="setting">
-        <span>{label}</span>
+    {#each [["feed_max_items", "sync", "Videos per sync", 20, 10, 200], ["judge_batch_size", "chat", "Videos per ChatGPT message", 5, 5, 50], ["judge_max_per_run", "sparkle", "Max judged per run", 25, 25, 500]] as const as [key, icon, label, step, min, max] (key)}
+      <div class="setting" title={label}>
+        <Icon name={icon} />
         <div class="stepper">
-          <button onclick={() => changeSetting(String(key), -Number(step), Number(min), Number(max))}>-</button>
-          <b>{settings[String(key)] ?? "..."}</b>
-          <button onclick={() => changeSetting(String(key), Number(step), Number(min), Number(max))}>+</button>
+          <button onclick={() => changeSetting(key, -step, min, max)} aria-label="Less">-</button>
+          <b>{settings[key] ?? "..."}</b>
+          <button onclick={() => changeSetting(key, step, min, max)} aria-label="More">+</button>
         </div>
       </div>
     {/each}
@@ -132,28 +144,37 @@
     max-width: 900px;
     margin: 0 auto;
   }
-  .hint {
-    color: var(--muted);
-    margin: 8px 0 20px;
-  }
   .chips {
     display: flex;
     flex-wrap: wrap;
     gap: 10px;
     margin-bottom: 18px;
   }
+  .chip {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+  }
   .chip.on {
-    background: var(--accent);
+    background: linear-gradient(150deg, var(--accent-2), var(--accent));
+    box-shadow: var(--clay-blue);
     color: #fff;
     font-weight: 600;
+    --ic-body: url(#ytv-white);
+    --ic-edge: #b9cbef;
+    --ic-sym: url(#ytv-blue);
+    --ic-sym-solid: #2d72f2;
   }
-  .dot {
-    display: inline-block;
-    width: 10px;
-    height: 10px;
-    margin-left: 10px;
-    border-radius: 50%;
-    background: var(--good);
+  .buttons button {
+    min-width: 88px;
+    display: flex;
+    justify-content: center;
+    align-items: center;
+  }
+  .buttons button.on {
+    background: var(--accent-soft);
+    color: var(--accent);
+    opacity: 1;
   }
   .editor {
     display: flex;
@@ -170,21 +191,22 @@
     gap: 12px;
     flex-wrap: wrap;
   }
-  h2 {
-    margin: 34px 0 12px;
-  }
   .settings {
     display: flex;
     flex-direction: column;
     gap: 10px;
+    margin-top: 28px;
+    color: var(--muted);
   }
   .setting {
     display: flex;
     justify-content: space-between;
     align-items: center;
     background: var(--surface);
-    border-radius: var(--radius);
-    padding: 8px 8px 8px 20px;
+    border-radius: 34px;
+    corner-shape: squircle;
+    box-shadow: var(--clay);
+    padding: 10px 10px 10px 22px;
   }
   .stepper {
     display: flex;

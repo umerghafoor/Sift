@@ -5,6 +5,7 @@
   import { formatTime, loadYouTubeApi, PlayerState } from "../lib/ytapi";
   import type { FeedItem } from "../lib/types";
   import BigSlider from "./BigSlider.svelte";
+  import Icon from "./Icon.svelte";
   import VideoCard from "./VideoCard.svelte";
 
   interface Props {
@@ -344,7 +345,9 @@
   onpointermove={(e) => e.pointerType === "mouse" && showChrome()}
 >
   <div class="topbar">
-    <button onclick={() => (immersive ? setImmersive(false) : onclose())} aria-label="Back">&larr; Back</button>
+    <button onclick={() => (immersive ? setImmersive(false) : onclose())} aria-label="Back" title="Back">
+      <Icon name="back" />
+    </button>
     <div class="titles">
       <div class="t">{item.title}</div>
       <div class="c">{item.channel}</div>
@@ -385,44 +388,33 @@
 
     <div class="row transport">
       <button class="side" onclick={onprev} aria-label="Previous video">
-        <svg viewBox="0 0 24 24"><path d="M6 6h2v12H6zm3.5 6l8.5 6V6z" /></svg>
+        <Icon name="prev" size={44} />
       </button>
-      <button class="skip" onclick={() => seekBy(-10)}>-10s</button>
+      <button class="skip" onclick={() => seekBy(-10)} aria-label="Back 10 seconds">
+        <Icon name="rewind" size={34} /><small>10</small>
+      </button>
       <button class="play primary" onclick={toggle} aria-label={playing ? "Pause" : "Play"}>
-        {#if playing}
-          <svg viewBox="0 0 24 24"><path d="M6 19h4V5H6v14zm8-14v14h4V5h-4z" /></svg>
-        {:else}
-          <svg viewBox="0 0 24 24"><path d="M8 5v14l11-7z" /></svg>
-        {/if}
+        <Icon name={playing ? "pause" : "play"} size={56} />
       </button>
-      <button class="skip" onclick={() => seekBy(10)}>+10s</button>
+      <button class="skip" onclick={() => seekBy(10)} aria-label="Forward 10 seconds">
+        <Icon name="forward" size={34} /><small>10</small>
+      </button>
       <button class="side" onclick={onnext} aria-label="Next video">
-        <svg viewBox="0 0 24 24"><path d="M6 18l8.5-6L6 6v12zM16 6v12h2V6h-2z" /></svg>
+        <Icon name="next" size={44} />
       </button>
     </div>
 
     <div class="row">
       <button class="icon" onclick={toggleMute} aria-label={muted ? "Unmute" : "Mute"}>
-        <svg viewBox="0 0 24 24">
-          {#if muted || volume === 0}
-            <path d="M16.5 12c0-1.77-1.02-3.29-2.5-4.03v2.21l2.45 2.45c.03-.2.05-.41.05-.63zm2.5 0c0 .94-.2 1.82-.54 2.64l1.51 1.51C20.63 14.91 21 13.5 21 12c0-4.28-2.99-7.86-7-8.77v2.06c2.89.86 5 3.54 5 6.71zM4.27 3L3 4.27 7.73 9H3v6h4l5 5v-6.73l4.25 4.25c-.67.52-1.42.93-2.25 1.18v2.06c1.38-.31 2.63-.95 3.69-1.81L19.73 21 21 19.73l-9-9L4.27 3zM12 4L9.91 6.09 12 8.18V4z" />
-          {:else}
-            <path d="M3 9v6h4l5 5V4L7 9H3zm13.5 3c0-1.77-1.02-3.29-2.5-4.03v8.05c1.48-.73 2.5-2.25 2.5-4.02z" />
-          {/if}
-        </svg>
+        <Icon name={muted || volume === 0 ? "mute" : "volume"} size={30} />
       </button>
       <BigSlider label="Volume" value={muted ? 0 : volume / 100} oninput={(f) => setVolume(f * 100)} />
       <span class="time vol">{muted ? 0 : volume}</span>
-      <button class="icon wide" onclick={allowAdInteraction}>Skip ad</button>
-      <button class="icon wide fs" onclick={() => setImmersive(!immersive)}>
-        <svg viewBox="0 0 24 24">
-          {#if immersive}
-            <path d="M5 16h3v3h2v-5H5v2zm3-8H5v2h5V5H8v3zm6 11h2v-3h3v-2h-5v5zm2-11V5h-2v5h5V8h-3z" />
-          {:else}
-            <path d="M7 14H5v5h5v-2H7v-3zm-2-4h2V7h3V5H5v5zm12 7h-3v2h5v-5h-2v3zM14 5v2h3v3h2V5h-5z" />
-          {/if}
-        </svg>
-        {immersive ? "Exit" : "Fullscreen"}
+      <button class="icon" onclick={allowAdInteraction} title="Let me tap the ad (skip button)" aria-label="Skip ad">
+        <Icon name="skipAd" size={34} />
+      </button>
+      <button class="icon" onclick={() => setImmersive(!immersive)} title="Fullscreen (F)" aria-label="Fullscreen">
+        <Icon name={immersive ? "fullscreenExit" : "fullscreen"} size={30} />
       </button>
     </div>
   </div>
@@ -561,42 +553,23 @@
     min-height: 92px;
     border-radius: 30px;
   }
-  .transport svg {
-    width: 44px;
-    height: 44px;
-  }
-  .play svg {
-    width: 56px;
-    height: 56px;
-  }
-  svg {
-    fill: currentColor;
-  }
   .skip {
-    font-size: 22px;
-    font-weight: 600;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 0;
+    line-height: 1;
+  }
+  .skip small {
+    font-size: 13px;
+    font-weight: 700;
   }
   .icon {
     padding: 0 14px;
   }
-  .icon svg {
-    width: 30px;
-    height: 30px;
-    display: block;
-  }
-  .icon.wide {
-    font-size: 15px;
-    padding: 0 16px;
+  .icon {
     flex: none;
-  }
-  .icon.fs {
-    display: flex;
-    align-items: center;
-    gap: 8px;
-  }
-  .icon.fs svg {
-    width: 26px;
-    height: 26px;
   }
 
   /* Fullscreen: video fills the screen, controls float over it. */
@@ -617,6 +590,11 @@
   }
   .immersive .topbar,
   .immersive .controls {
+    --ic-body: url(#ytv-white);
+    --ic-edge: #b9cbef;
+    --ic-sym: url(#ytv-blue);
+    --ic-sym-solid: #2d72f2;
+    --clay-sm: none;
     position: fixed;
     left: 0;
     right: 0;

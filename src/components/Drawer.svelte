@@ -1,0 +1,216 @@
+<script lang="ts">
+  import * as api from "../lib/api";
+  import { fullscreen } from "../lib/fullscreen.svelte";
+  import type { IconName } from "../lib/icons";
+  import { store } from "../lib/store.svelte";
+  import type { Preset, View } from "../lib/types";
+  import Icon from "./Icon.svelte";
+
+  const pages: { id: View; label: string; icon: IconName }[] = [
+    { id: "feed", label: "Feed", icon: "grid" },
+    { id: "filters", label: "Edit filters", icon: "edit" },
+    { id: "connections", label: "Accounts", icon: "person" },
+  ];
+
+  let presets = $state<Preset[]>([]);
+
+  $effect(() => {
+    if (store.menuOpen) api.listPresets().then((p) => (presets = p)).catch(() => {});
+  });
+
+  function go(view: View) {
+    store.view = view;
+    store.menuOpen = false;
+  }
+
+  function close() {
+    store.menuOpen = false;
+  }
+</script>
+
+<svelte:window onkeydown={(e) => e.key === "Escape" && store.menuOpen && close()} />
+
+<aside class="drawer" class:open={store.menuOpen} aria-hidden={!store.menuOpen} inert={!store.menuOpen}>
+  <div class="inner">
+    <div class="head">
+      <h2>YT Viewr</h2>
+      <button class="x" onclick={close} aria-label="Close menu"><Icon name="close" /></button>
+    </div>
+
+    <div class="stats">
+      <div><b>{store.stats.kept}</b><span>kept</span></div>
+      <div><b>{store.stats.total}</b><span>total</span></div>
+      {#if store.gptEnabled}<div><b>{store.stats.pending}</b><span>to judge</span></div>{/if}
+    </div>
+
+    <div class="group">
+      {#each pages as p (p.id)}
+        <button class:on={store.view === p.id} onclick={() => go(p.id)}>
+          <Icon name={p.icon} /><span>{p.label}</span>
+        </button>
+      {/each}
+    </div>
+
+    <div class="label">ChatGPT</div>
+    <div class="group">
+      <button
+        role="switch"
+        aria-checked={store.gptEnabled}
+        onclick={() => store.setGptEnabled(!store.gptEnabled)}
+      >
+        <Icon name="chat" /><span>AI filter</span>
+        <span class="switch" class:on={store.gptEnabled}><span class="knob"></span></span>
+      </button>
+    </div>
+
+    {#if store.gptEnabled}
+      <div class="label">Show</div>
+      <div class="group">
+        <button class:on={!store.showAll} onclick={() => store.setShowAll(false)}>
+          <Icon name="filter" /><span>Filtered only</span>
+        </button>
+        <button class:on={store.showAll} onclick={() => store.setShowAll(true)}>
+          <Icon name="list" /><span>Everything</span>
+        </button>
+      </div>
+
+      <div class="label">Filter preset</div>
+      <div class="group">
+        {#each presets as p (p.id)}
+          <button class:on={store.preset?.id === p.id} disabled={!!store.busy} onclick={() => store.usePreset(p.id)}>
+            <Icon name={store.preset?.id === p.id ? "check" : "sparkle"} /><span>{p.name}</span>
+          </button>
+        {/each}
+      </div>
+    {/if}
+
+    <div class="group bottom">
+      <button onclick={() => fullscreen.toggle()}>
+        <Icon name={fullscreen.on ? "fullscreenExit" : "fullscreen"} />
+        <span>{fullscreen.on ? "Exit fullscreen" : "Fullscreen"}</span>
+      </button>
+    </div>
+  </div>
+</aside>
+
+<style>
+  .drawer {
+    flex: none;
+    width: 0;
+    overflow: hidden;
+    transition: width 0.22s ease;
+  }
+  .drawer.open {
+    width: 324px;
+  }
+  .inner {
+    width: 324px;
+    height: calc(100% - 28px);
+    margin: 14px 0 14px 12px;
+    border-radius: 40px;
+    corner-shape: squircle;
+    background: var(--surface);
+    box-shadow: var(--clay);
+    padding: 18px 14px;
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    overflow-y: auto;
+  }
+  .head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 0 6px 8px;
+  }
+  .head h2 {
+    color: var(--accent);
+  }
+  .x {
+    padding: 0 12px;
+  }
+  .stats {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 8px;
+    margin-bottom: 8px;
+  }
+  .stats div {
+    background: var(--surface);
+    box-shadow: var(--clay-sm);
+    border-radius: 24px;
+    corner-shape: squircle;
+    padding: 10px 4px;
+    text-align: center;
+  }
+  .stats b {
+    display: block;
+    font-size: 22px;
+  }
+  .stats span {
+    font-size: 13px;
+    color: var(--muted);
+  }
+  .group {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+  }
+  .group button {
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    width: 100%;
+    padding: 0 16px;
+    background: transparent;
+    box-shadow: none;
+    color: var(--text);
+    text-align: left;
+  }
+  .group button.on {
+    background: var(--accent-soft);
+    color: var(--accent);
+    font-weight: 600;
+  }
+  .switch {
+    margin-left: auto;
+    width: 58px;
+    height: 34px;
+    flex: none;
+    border-radius: 999px;
+    background: var(--surface-2);
+    box-shadow: var(--clay-in);
+    position: relative;
+    transition: background 0.2s;
+  }
+  .switch.on {
+    background: linear-gradient(150deg, var(--accent-2), var(--accent));
+    box-shadow: var(--clay-blue);
+  }
+  .knob {
+    position: absolute;
+    top: 4px;
+    left: 4px;
+    width: 26px;
+    height: 26px;
+    border-radius: 50%;
+    background: var(--surface);
+    box-shadow: var(--clay-sm);
+    transition: transform 0.2s;
+  }
+  .switch.on .knob {
+    transform: translateX(24px);
+  }
+  .label {
+    margin: 14px 16px 2px;
+    color: var(--muted);
+    font-size: 13px;
+    font-weight: 600;
+    text-transform: uppercase;
+    letter-spacing: 0.06em;
+  }
+  .bottom {
+    margin-top: auto;
+    padding-top: 12px;
+  }
+</style>

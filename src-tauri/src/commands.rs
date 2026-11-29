@@ -52,6 +52,9 @@ pub async fn run_filter(
         .0
         .try_lock()
         .map_err(|_| AppError::msg("filtering is already running"))?;
+    if db.setting_i64("gpt_enabled", 1) == 0 {
+        return Err(AppError::msg("ChatGPT filtering is turned off"));
+    }
     filter::run(&app, &db, &jobs).await
 }
 
@@ -90,7 +93,8 @@ pub fn get_settings(db: State<'_, Db>) -> Result<HashMap<String, String>> {
 
 #[tauri::command]
 pub fn set_setting(db: State<'_, Db>, key: String, value: String) -> Result<()> {
-    const ALLOWED: &[&str] = &["feed_max_items", "judge_batch_size", "judge_max_per_run", "feed_mode"];
+    const ALLOWED: &[&str] =
+        &["feed_max_items", "judge_batch_size", "judge_max_per_run", "feed_mode", "gpt_enabled"];
     if !ALLOWED.contains(&key.as_str()) {
         return Err(AppError::msg(format!("unknown setting '{key}'")));
     }
