@@ -30,7 +30,7 @@
 <svelte:window onkeydown={(e) => e.key === "Escape" && store.menuOpen && close()} />
 
 <aside class="drawer" class:open={store.menuOpen} aria-hidden={!store.menuOpen} inert={!store.menuOpen}>
-  <div class="inner">
+  <div class="inner glass">
     <div class="head">
       <h2>YT Viewr</h2>
     </div>
@@ -224,7 +224,7 @@
     width: 26px;
     height: 26px;
     border-radius: 50%;
-    background: var(--surface);
+    background: #fff;
     box-shadow: var(--clay-sm);
     transition: transform 0.2s;
   }

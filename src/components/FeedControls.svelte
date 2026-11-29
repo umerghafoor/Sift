@@ -11,6 +11,7 @@
     aria-label={s.label}
   >
     <Icon name={s.icon} />
+    <span class="lbl">{s.label}</span>
   </button>
 {/each}
 
@@ -25,6 +26,7 @@
   aria-label="Sync"
 >
   <Icon name="sync" />
+  <span class="lbl">Sync</span>
 </button>
 
 {#if store.gptEnabled && isFiltered(store.source)}
@@ -36,6 +38,7 @@
     aria-label="Judge new videos"
   >
     <Icon name="sparkle" />
+    <span class="lbl">AI judge</span>
     {#if store.busy === "filtering"}
       <span class="badge">{store.progress.done}/{store.progress.total}</span>
     {:else if store.stats.pending > 0}

@@ -1,6 +1,7 @@
 :root {
   --bg: #dfe4ec;
-  --surface: #f1f3f7;
+  --surface: rgba(255, 255, 255, 0.46);
+  --surface-solid: #f3f5fa;
   --surface-2: #e4e8ef;
   --border: #c9d0dc;
   --text: #2b3344;
@@ -13,8 +14,14 @@
   --danger: #c56d72;
 
   /* Claymorphism: puffy, soft-lit surfaces. */
-  --clay: inset 0 4px 6px rgba(255, 255, 255, 0.95), inset 0 -6px 12px rgba(55, 70, 100, 0.12);
-  --clay-sm: inset 0 3px 4px rgba(255, 255, 255, 0.95), inset 0 -4px 8px rgba(55, 70, 100, 0.12);
+  --clay:
+    inset 0 0 0 1.5px rgba(255, 255, 255, 0.7), inset 0 4px 7px rgba(255, 255, 255, 0.75),
+    inset 0 -6px 12px rgba(55, 70, 100, 0.1);
+  --clay-sm:
+    inset 0 0 0 1.5px rgba(255, 255, 255, 0.7), inset 0 3px 5px rgba(255, 255, 255, 0.75),
+    inset 0 -4px 8px rgba(55, 70, 100, 0.1);
+  /* Glassmorphism: frosted blur for larger static panels. */
+  --glass-blur: blur(22px) saturate(160%);
   --clay-in: inset 0 3px 8px rgba(55, 70, 100, 0.16), inset 0 -2px 3px rgba(255, 255, 255, 0.7);
   --clay-blue: inset 0 4px 6px rgba(255, 255, 255, 0.4), inset 0 -6px 12px rgba(30, 45, 80, 0.35);
 
@@ -29,12 +36,15 @@
   -webkit-tap-highlight-color: transparent;
 }
 
+html {
+  background: linear-gradient(140deg, #d3def4 0%, #dae1f5 50%, #e1e4f4 100%) fixed;
+}
+
 html,
 body,
 #app {
   margin: 0;
   height: 100%;
-  background: var(--bg);
   color: var(--text);
   font-family: "Segoe UI", system-ui, sans-serif;
   font-size: 18px;
@@ -190,4 +200,9 @@ h3 {
 ::-webkit-scrollbar-thumb {
   background: var(--border);
   border-radius: 6px;
+}
+
+.glass {
+  backdrop-filter: var(--glass-blur);
+  -webkit-backdrop-filter: var(--glass-blur);
 }

@@ -124,7 +124,7 @@
 
   <div class="settings">
     {#each [["feed_max_items", "sync", "Videos per sync", 20, 10, 200], ["judge_batch_size", "chat", "Videos per ChatGPT message", 5, 5, 50], ["judge_max_per_run", "sparkle", "Max judged per run", 25, 25, 500]] as const as [key, icon, label, step, min, max], i (key)}
-      <div class="setting clay-grow" style="--grow-delay: {120 + i * 60}ms" title={label}>
+      <div class="setting glass clay-grow" style="--grow-delay: {120 + i * 60}ms" title={label}>
         <Icon name={icon} />
         <div class="stepper">
           <button onclick={() => changeSetting(key, -step, min, max)} aria-label="Less">-</button>

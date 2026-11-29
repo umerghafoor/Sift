@@ -46,7 +46,6 @@
 
   let ready = $state(false);
   let playing = $state(false);
-  let buffering = $state(false);
   let current = $state(0);
   let duration = $state(0);
   let scrub = $state<number | null>(null);
@@ -196,7 +195,6 @@
 
   function onStateChange(e: { data: number }) {
     playing = e.data === PlayerState.PLAYING || e.data === PlayerState.BUFFERING;
-    buffering = e.data === PlayerState.BUFFERING;
     if (e.data === PlayerState.PLAYING) error = "";
     if (e.data === PlayerState.ENDED) {
       persist(true);
@@ -359,12 +357,6 @@
         onpointerup={gestureUp}
         onpointercancel={gestureUp}
       ></div>
-      {#if ready && !error && !passThrough && (!playing || buffering)}
-        <!-- Covers YouTube's own center play button / spinner. -->
-        <div class="cover" class:spin={buffering}>
-          <Icon name={buffering ? "sync" : "play"} size={64} />
-        </div>
-      {/if}
       {#if hud}<div class="hud">{hud}</div>{/if}
       {#if error}<div class="notice">{error}</div>{/if}
       {#if !ready && !error}<div class="notice soft">Loading player...</div>{/if}
@@ -386,7 +378,7 @@
     </div>
 
     {#if showInfo}
-      <div class="info clay-grow">
+      <div class="info glass clay-grow">
         <div class="t">{item.title}</div>
         <div class="c">{[item.channel, item.views, item.published].filter(Boolean).join(" · ")}</div>
         {#if item.description}<p class="d">{item.description}</p>{/if}
@@ -401,7 +393,8 @@
         <Icon name="back" />
       </button>
     </div>
-    <div class="panel">
+    <div class="panel glass">
+      <div class="ctrls">
       <div class="row transport">
         <button onclick={onprev} aria-label="Previous video"><Icon name="prev" size={40} /></button>
         <button class="play primary" onclick={toggle} aria-label={playing ? "Pause" : "Play"}>
@@ -419,14 +412,6 @@
         </button>
       </div>
 
-      <div class="row">
-        <button class="icon" onclick={toggleMute} aria-label={muted ? "Unmute" : "Mute"}>
-          <Icon name={muted || volume === 0 ? "mute" : "volume"} size={30} />
-        </button>
-        <BigSlider label="Volume" height={60} value={muted ? 0 : volume / 100} oninput={(f) => setVolume(f * 100)} />
-        <span class="time vol">{muted ? 0 : volume}</span>
-      </div>
-
       <div class="row pair">
         <button
           class:on={showInfo}
@@ -442,6 +427,21 @@
         <button onclick={() => setImmersive(!immersive)} title="Fullscreen (F)" aria-label="Fullscreen">
           <Icon name={immersive ? "fullscreenExit" : "fullscreen"} size={30} />
         </button>
+        <button onclick={toggleMute} aria-label={muted ? "Unmute" : "Mute"}>
+          <Icon name={muted || volume === 0 ? "mute" : "volume"} size={30} />
+        </button>
+      </div>
+      </div>
+
+      <div class="vol">
+        <span class="time">{muted ? 0 : volume}</span>
+        <BigSlider
+          vertical
+          label="Volume"
+          height={56}
+          value={muted ? 0 : volume / 100}
+          oninput={(f) => setVolume(f * 100)}
+        />
       </div>
     </div>
 
@@ -561,28 +561,6 @@
   .overlay.through {
     pointer-events: none;
   }
-  .cover {
-    position: absolute;
-    left: 50%;
-    top: 50%;
-    transform: translate(-50%, -50%);
-    width: clamp(110px, 9vw, 150px);
-    aspect-ratio: 1;
-    border-radius: 50%;
-    background: var(--surface);
-    box-shadow: var(--clay);
-    display: grid;
-    place-items: center;
-    pointer-events: none;
-  }
-  .cover.spin :global(svg) {
-    animation: cover-spin 0.9s linear infinite;
-  }
-  @keyframes cover-spin {
-    to {
-      transform: rotate(360deg);
-    }
-  }
   .hud {
     position: absolute;
     left: 50%;
@@ -616,7 +594,7 @@
   }
 
   .side {
-    width: 330px;
+    width: 380px;
     flex: none;
     display: flex;
     flex-direction: column;
@@ -630,9 +608,27 @@
     box-shadow: var(--clay);
     padding: 18px;
     display: flex;
+    gap: 14px;
+  }
+  .ctrls {
+    flex: 1;
+    min-width: 0;
+    display: flex;
     flex-direction: column;
     gap: 14px;
   }
+  .vol {
+    width: 60px;
+    flex: none;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 8px;
+  }
+  .vol .time {
+    min-width: 0;
+  }
+
   .row {
     display: flex;
     align-items: center;
@@ -648,16 +644,17 @@
     justify-content: space-between;
   }
   .transport button {
-    width: 76px;
-    height: 76px;
+    width: 64px;
+    height: 80px;
   }
   .transport .play {
-    width: 120px;
-    height: 92px;
+    width: 104px;
+    height: 96px;
   }
   .pair button {
     flex: 1;
-    height: 64px;
+    min-width: 0;
+    height: 72px;
   }
   .skip {
     flex-direction: column;
@@ -668,19 +665,12 @@
     font-size: 12px;
     font-weight: 700;
   }
-  .icon {
-    flex: none;
-    width: 56px;
-  }
   .time {
     min-width: 56px;
     text-align: center;
     font-variant-numeric: tabular-nums;
     color: var(--muted);
     font-size: 15px;
-  }
-  .time.vol {
-    min-width: 32px;
   }
   .upnext {
     flex: 1;
@@ -768,7 +758,7 @@
     right: 24px;
     top: 50%;
     transform: translateY(-50%);
-    width: 320px;
+    width: 370px;
   }
   .immersive .panel {
     background: rgba(12, 16, 24, 0.55);
