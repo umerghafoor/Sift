@@ -183,7 +183,7 @@
 
       let stagnant = 0;
       let last = -1;
-      for (let i = 0; i < 40 && posts.size < max && stagnant < 5; i++) {
+      for (let i = 0; i < 40 && posts.size < max && stagnant < 8; i++) {
         expandText();
         await sleep(300);
         collect();

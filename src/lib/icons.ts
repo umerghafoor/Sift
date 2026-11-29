@@ -48,6 +48,11 @@ const sq = (x: number, y: number) => sqr(x, y, 7, 7, 3);
 export const icons = {
   close: {
     tone: "rose", body: CIRCLE, extra: `<path class="sl" d="M8.7 8.7l6.6 6.6M15.3 8.7l-6.6 6.6"/>` },
+  search: {
+    tone: "blue",
+    body: "M10.5 3a7.5 7.5 0 1 0 0 15 7.5 7.5 0 1 0 0-15z",
+    extra: `<path class="as" d="M16.2 16.2l4.6 4.6"/><path class="sl" d="M7.2 9.4a3.6 3.6 0 0 1 3-2.6"/>`,
+  },
   menu: {
     tone: "slate", body: TILE, extra: `<path class="sl" d="M7.5 8.3h9M7.5 12h9M7.5 15.7h6"/><circle class="a" cx="16.8" cy="15.7" r="1.3"/>` },
   home: {

@@ -62,6 +62,23 @@ fn selftest(app: tauri::AppHandle, mode: String) {
                     settings.get("gpt_enabled")
                 );
             }
+            "lisync" => {
+                let started = std::time::Instant::now();
+                match scraper::fetch_linkedin(&app, &jobs, 60).await {
+                    Ok(s) => {
+                        let db = app.state::<Db>();
+                        let n = db.upsert_posts(&s.posts).unwrap_or(0);
+                        log::info!(
+                            "selftest: lisync scraped={} saved={} total={} in {:?}",
+                            s.posts.len(),
+                            n,
+                            db.posts(500).map(|p| p.len()).unwrap_or(0),
+                            started.elapsed()
+                        );
+                    }
+                    Err(e) => log::error!("selftest lisync failed after {:?}: {e}", started.elapsed()),
+                }
+            }
             "linkedin" => match scraper::fetch_linkedin(&app, &jobs, 40).await {
                 Ok(s) => {
                     log::info!("selftest: {} posts, logged_in={}", s.posts.len(), s.logged_in);
@@ -135,6 +152,7 @@ pub fn run() {
             commands::save_progress,
             commands::get_progress,
             commands::video_details,
+            commands::search_youtube,
             commands::get_posts,
             commands::refresh_linkedin,
             commands::open_post,

@@ -46,7 +46,7 @@
   </div>
 
   {#if image}
-    <div class="thumb">
+    <div class="media">
       <img src={image} alt="" loading="lazy" decoding="async" draggable="false" referrerpolicy="no-referrer" />
       {#if post.hasVideo}<span class="play"><Icon name="play" size={40} /></span>{/if}
     </div>
@@ -130,19 +130,23 @@
   .src {
     flex: none;
   }
-  .thumb {
+  /* The picture keeps its own shape (no cropping); text flows around it. */
+  .media {
     grid-area: media;
     position: relative;
-    aspect-ratio: 16 / 9;
+    min-height: 120px;
     border-radius: calc(var(--radius) - 4px);
     overflow: hidden;
     background: var(--surface-2);
     align-self: start;
+    display: grid;
+    place-items: center;
   }
-  .thumb img {
+  .media img {
     width: 100%;
-    height: 100%;
-    object-fit: cover;
+    height: auto;
+    max-height: 560px;
+    object-fit: contain;
     display: block;
   }
   .play {
@@ -166,5 +170,10 @@
   .text.long {
     -webkit-line-clamp: 7;
     line-clamp: 7;
+  }
+  /* Beside a picture the text can run as tall as the picture. */
+  .wide.has-image .text {
+    -webkit-line-clamp: 14;
+    line-clamp: 14;
   }
 </style>

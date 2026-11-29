@@ -1,5 +1,6 @@
 import { listen } from "@tauri-apps/api/event";
 import * as api from "./api";
+import { done as doneSound } from "./sound";
 import type { FeedEntry, FeedItem, Post, Preset, Source, Stats, View } from "./types";
 
 type SourceIcon = "home" | "subscriptions" | "history" | "watchLater" | "linkedin";
@@ -27,7 +28,7 @@ class AppStore {
   stats = $state<Stats>({ total: 0, kept: 0, pending: 0 });
   preset = $state<Preset | null>(null);
   showAll = $state(false);
-  busy = $state<"" | "scraping" | "filtering">("");
+  busy = $state<"" | "scraping" | "filtering" | "searching">("");
   progress = $state({ done: 0, total: 0 });
   toast = $state<{ text: string; error: boolean } | null>(null);
   current = $state<FeedItem | null>(null);
@@ -35,7 +36,14 @@ class AppStore {
   source = $state<Source>("home");
   posts = $state.raw<Post[]>([]);
   linkedinEnabled = $state(false);
+  /** LinkedIn post shown in the popup reader (over the feed). */
   currentPost = $state<Post | null>(null);
+  /** Bumped after each sync so the feed can jump back to the top. */
+  syncSeq = $state(0);
+  /** Search box text: filters the current list as you type. */
+  query = $state("");
+  /** YouTube search results (shown instead of the feed), or null. */
+  results = $state.raw<FeedItem[] | null>(null);
   /** Channel filter (Subscriptions); null = all channels. */
   channel = $state<string | null>(null);
 
@@ -49,8 +57,43 @@ class AppStore {
   }
 
   get visibleItems(): FeedItem[] {
+    if (this.results) return this.results;
     const c = this.channel;
-    return c ? this.items.filter((i) => i.channel === c) : this.items;
+    const q = this.query.trim().toLowerCase();
+    return this.items.filter(
+      (i) => (!c || i.channel === c) && (!q || i.title.toLowerCase().includes(q) || i.channel.toLowerCase().includes(q))
+    );
+  }
+
+  get visiblePosts(): Post[] {
+    if (this.results) return [];
+    const q = this.query.trim().toLowerCase();
+    if (!q) return this.posts;
+    return this.posts.filter(
+      (p) => p.author.toLowerCase().includes(q) || p.text.toLowerCase().includes(q) || p.headline.toLowerCase().includes(q)
+    );
+  }
+
+  /** Search YouTube for the text in the search box. */
+  async search() {
+    const q = this.query.trim();
+    if (!q || this.busy || this.source === "linkedin") return;
+    try {
+      this.busy = "searching";
+      this.results = await api.searchYoutube(q);
+      this.channel = null;
+      this.syncSeq++;
+      this.notify(`${this.results.length} results for "${q}"`);
+    } catch (e) {
+      this.notify(String(e), true);
+    } finally {
+      this.busy = "";
+    }
+  }
+
+  clearSearch() {
+    this.query = "";
+    this.results = null;
   }
   gptEnabled = $state(true);
   queue = $state.raw<FeedItem[]>([]);
@@ -108,24 +151,48 @@ class AppStore {
     await this.load();
   }
 
+  /** Ids currently in the list (to count what a refresh added). */
+  private seenIds(): Set<string> {
+    return new Set([...this.items.map((i) => i.id), ...this.posts.map((p) => p.id)]);
+  }
+
+  private countNew(before: Set<string>): number {
+    return [...this.items.map((i) => i.id), ...this.posts.map((p) => p.id)].filter((id) => !before.has(id)).length;
+  }
+
+  /** Re-scrape the current list (pull down or the Sync button). */
   async sync() {
     if (this.busy) return;
+    this.results = null;
+    const before = this.seenIds();
+    const finish = () => {
+      this.syncSeq++;
+      doneSound();
+      const n = this.countNew(before);
+      this.notify(n ? `${n} new` : "Up to date: nothing new yet");
+    };
     try {
       this.busy = "scraping";
       if (this.source === "linkedin") {
-        const n = await api.refreshLinkedIn();
+        await api.refreshLinkedIn();
         await this.load();
-        this.notify(`${n} LinkedIn posts`);
+        finish();
         return;
       }
       // Home also pulls LinkedIn (its own hidden window, so both run at once).
+      // YouTube is usually faster: show it as soon as it lands.
       const linkedin =
         this.source === "home" && this.linkedinEnabled ? api.refreshLinkedIn().catch((e) => e) : null;
       const refreshed = await api.refreshFeed(this.source);
       if (!refreshed.loggedIn) this.notify("Not logged in to YouTube: this is a generic feed. See Accounts.", true);
-      const li = await linkedin;
-      if (li !== null && typeof li !== "number") this.notify("LinkedIn: " + String(li), true);
       await this.load();
+      if (linkedin) {
+        this.syncSeq++;
+        const li = await linkedin;
+        if (typeof li !== "number") this.notify("LinkedIn: " + String(li), true);
+        await this.load();
+      }
+      finish();
       if (this.gptEnabled && isFiltered(this.source)) await this.judge();
     } catch (e) {
       this.notify(String(e), true);
@@ -161,6 +228,7 @@ class AppStore {
     if (source === this.source) return;
     this.source = source;
     this.channel = null;
+    this.results = null;
     this.items = [];
     await this.load();
     if (this.stats.total === 0) void this.sync();
@@ -186,22 +254,38 @@ class AppStore {
   entriesFor(columns: number): FeedEntry[] {
     const perPostRow = Math.max(1, Math.floor(columns / 2));
     if (this.source === "linkedin") {
-      return this.posts.map((post, i) => ({ kind: "post", post, rowStart: i % perPostRow === 0 }));
+      return this.visiblePosts.map((post, i) => ({ kind: "post", post, rowStart: i % perPostRow === 0 }));
     }
     const videos = this.visibleItems;
-    const posts = this.source === "home" && !this.channel ? this.posts : [];
+    const posts = this.source === "home" && !this.channel ? this.visiblePosts : [];
     if (!posts.length) return videos.map((item) => ({ kind: "video", item }));
 
+    // Post rows: wide posts, plus one video in the leftover column when the
+    // column count is odd (its slot moves along each row so rows look mixed).
+    const spare = columns > 1 && columns % 2 === 1;
     const out: FeedEntry[] = [];
     let v = 0;
     let p = 0;
+    let postRow = 0;
     while (v < videos.length || p < posts.length) {
       for (let c = 0; c < columns && v < videos.length; c++) {
         out.push({ kind: "video", item: videos[v++], rowStart: c === 0 });
       }
-      for (let c = 0; c < perPostRow && p < posts.length; c++) {
-        out.push({ kind: "post", post: posts[p++], rowStart: c === 0 });
+      if (p >= posts.length) continue;
+      const slots = perPostRow + (spare ? 1 : 0);
+      const videoSlot = spare ? [slots - 1, 0, Math.floor(slots / 2)][postRow % 3] : -1;
+      let first = true;
+      for (let c = 0; c < slots; c++) {
+        if (c === videoSlot) {
+          if (v >= videos.length) continue;
+          out.push({ kind: "video", item: videos[v++], rowStart: first });
+        } else {
+          if (p >= posts.length) continue;
+          out.push({ kind: "post", post: posts[p++], rowStart: first });
+        }
+        first = false;
       }
+      postRow++;
     }
     return out;
   }
@@ -212,7 +296,6 @@ class AppStore {
 
   openPost(post: Post) {
     this.currentPost = post;
-    this.view = "post";
   }
 
   async usePreset(id: number) {
@@ -250,7 +333,6 @@ class AppStore {
 
   closePost() {
     this.currentPost = null;
-    this.view = "feed";
   }
 
   close() {

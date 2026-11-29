@@ -107,7 +107,7 @@
     const res = await origFetch.apply(this, args);
     try {
       const url = typeof args[0] === "string" ? args[0] : args[0]?.url || "";
-      if (url.includes("/youtubei/v1/browse")) {
+      if (url.includes("/youtubei/v1/browse") || url.includes("/youtubei/v1/search")) {
         res.clone().json().then(walk).catch(() => {});
       } else if (url.includes("/youtubei/v1/get_transcript")) {
         res.clone().json().then((j) => (transcriptJson = j)).catch(() => {});

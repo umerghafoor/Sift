@@ -22,6 +22,7 @@
     "allow-save-progress",
     "allow-get-progress",
     "allow-video-details",
+    "allow-search-youtube",
     "allow-get-posts",
     "allow-refresh-linkedin",
     "allow-open-post"

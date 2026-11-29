@@ -6,7 +6,7 @@ use crate::{
     db::Db,
     error::{AppError, Result},
     filter,
-    models::{
+    models::{FeedItem, 
         FeedPayload, FeedSource, FilterSummary, Post, Preset, RefreshSummary, SiteStatus,
         VideoDetails,
     },
@@ -183,6 +183,34 @@ pub async fn video_details(
 #[tauri::command]
 pub fn get_posts(db: State<'_, Db>) -> Result<Vec<Post>> {
     db.posts(150)
+}
+
+/// Search YouTube. Results are kept in the video table (for watch
+/// progress) but not added to any feed.
+#[tauri::command]
+pub async fn search_youtube(
+    app: AppHandle,
+    db: State<'_, Db>,
+    jobs: State<'_, WebJobs>,
+    query: String,
+) -> Result<Vec<FeedItem>> {
+    let query = query.trim();
+    if query.is_empty() || query.len() > 200 {
+        return Err(AppError::msg("type something to search"));
+    }
+    let scrape = scraper::search(&app, &jobs, query, 40).await?;
+    db.save_videos(&scrape.videos)?;
+    Ok(scrape
+        .videos
+        .into_iter()
+        .map(|video| FeedItem {
+            video,
+            keep: None,
+            score: None,
+            reason: None,
+            watched_secs: 0.0,
+        })
+        .collect())
 }
 
 #[tauri::command]

@@ -121,6 +121,39 @@ pub struct Db {
     conn: Arc<Mutex<Connection>>,
 }
 
+/// Insert or refresh rows in the video table (rank = position in `videos`).
+fn write_videos(tx: &rusqlite::Transaction, videos: &[Video], ts: i64) -> Result<()> {
+    let mut stmt = tx.prepare(
+        "INSERT INTO videos (id, title, channel, duration_text, duration_secs, views, published,
+                             thumbnail, description, first_seen, last_seen, feed_rank)
+         VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?10, ?11)
+         ON CONFLICT(id) DO UPDATE SET
+            title = excluded.title, channel = excluded.channel,
+            duration_text = excluded.duration_text, duration_secs = excluded.duration_secs,
+            views = excluded.views, published = excluded.published,
+            thumbnail = excluded.thumbnail,
+            description = CASE WHEN excluded.description = '' THEN videos.description
+                               ELSE excluded.description END,
+            last_seen = excluded.last_seen, feed_rank = excluded.feed_rank",
+    )?;
+    for (rank, v) in videos.iter().enumerate() {
+        stmt.execute(params![
+            v.id,
+            v.title,
+            v.channel,
+            v.duration_text,
+            v.duration_secs,
+            v.views,
+            v.published,
+            v.thumbnail,
+            v.description,
+            ts,
+            rank as i64
+        ])?;
+    }
+    Ok(())
+}
+
 fn video_from_row(r: &Row) -> rusqlite::Result<Video> {
     Ok(Video {
         id: r.get(0)?,
@@ -179,6 +212,15 @@ impl Db {
         self.conn.lock().unwrap_or_else(|p| p.into_inner())
     }
 
+    /// Store videos (e.g. search results) without adding them to any feed.
+    pub fn save_videos(&self, videos: &[Video]) -> Result<()> {
+        let mut conn = self.lock();
+        let tx = conn.transaction()?;
+        write_videos(&tx, videos, now())?;
+        tx.commit()?;
+        Ok(())
+    }
+
     pub fn upsert_videos(&self, source: FeedSource, videos: &[Video]) -> Result<usize> {
         let mut conn = self.lock();
         let tx = conn.transaction()?;
@@ -189,35 +231,8 @@ impl Db {
                 params![source.as_str()],
             )?;
         }
+        write_videos(&tx, videos, ts)?;
         {
-            let mut stmt = tx.prepare(
-                "INSERT INTO videos (id, title, channel, duration_text, duration_secs, views, published,
-                                     thumbnail, description, first_seen, last_seen, feed_rank)
-                 VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?10, ?11)
-                 ON CONFLICT(id) DO UPDATE SET
-                    title = excluded.title, channel = excluded.channel,
-                    duration_text = excluded.duration_text, duration_secs = excluded.duration_secs,
-                    views = excluded.views, published = excluded.published,
-                    thumbnail = excluded.thumbnail,
-                    description = CASE WHEN excluded.description = '' THEN videos.description
-                                       ELSE excluded.description END,
-                    last_seen = excluded.last_seen, feed_rank = excluded.feed_rank",
-            )?;
-            for (rank, v) in videos.iter().enumerate() {
-                stmt.execute(params![
-                    v.id,
-                    v.title,
-                    v.channel,
-                    v.duration_text,
-                    v.duration_secs,
-                    v.views,
-                    v.published,
-                    v.thumbnail,
-                    v.description,
-                    ts,
-                    rank as i64
-                ])?;
-            }
             let mut entry = tx.prepare(
                 "INSERT INTO feed_entries (source, video_id, rank, seen_at) VALUES (?1, ?2, ?3, ?4)
                  ON CONFLICT(source, video_id) DO UPDATE SET rank = excluded.rank, seen_at = excluded.seen_at",

@@ -3,9 +3,11 @@
   import { isFiltered, SOURCES, store } from "../lib/store.svelte";
   import Icon from "./Icon.svelte";
   import PostCard from "./PostCard.svelte";
+  import TopBar from "./TopBar.svelte";
+  import { pop } from "../lib/sound";
   import VideoCard from "./VideoCard.svelte";
 
-  const TRIGGER = 72;
+  const TRIGGER = 60;
 
   let scroller: HTMLElement;
   let grid: HTMLElement | undefined = $state();
@@ -149,6 +151,22 @@
     tick().then(buildRows);
   });
 
+  // A "pop" the moment a pull is far enough to refresh.
+  let wasArmed = false;
+  $effect(() => {
+    if (armed && !wasArmed && !busy) pop();
+    wasArmed = armed;
+  });
+
+  // After a refresh or search, show the newest items.
+  let lastSeq = store.syncSeq;
+  $effect(() => {
+    const seq = store.syncSeq;
+    if (seq === lastSeq) return;
+    lastSeq = seq;
+    scroller?.scrollTo({ top: 0, behavior: "smooth" });
+  });
+
   onMount(() => {
     const measure = () => {
       viewTop = scroller.getBoundingClientRect().top;
@@ -174,9 +192,24 @@
       }, 120);
     });
     ro.observe(scroller);
+    // Non-passive, so a pull at the top can stop the browser from also
+    // trying to scroll (which made the pull stutter or get cancelled).
+    const opts = { passive: false } as const;
+    scroller.addEventListener("touchstart", onTouchStart, { passive: true });
+    scroller.addEventListener("touchmove", onTouchMove, opts);
+    scroller.addEventListener("touchend", onTouchEnd);
+    scroller.addEventListener("touchcancel", onTouchEnd);
+    scroller.addEventListener("wheel", onWheel, opts);
     return () => {
       clearTimeout(settle);
+      clearTimeout(wheelTimer);
+      clearTimeout(wheelIdle);
       ro.disconnect();
+      scroller.removeEventListener("touchstart", onTouchStart);
+      scroller.removeEventListener("touchmove", onTouchMove);
+      scroller.removeEventListener("touchend", onTouchEnd);
+      scroller.removeEventListener("touchcancel", onTouchEnd);
+      scroller.removeEventListener("wheel", onWheel);
     };
   });
 
@@ -207,13 +240,13 @@
     const y = e.touches[0].clientY;
     fingerY = y;
     if (!edge) {
+      // Measure from where the finger was, so the first movement counts.
       if (atTop() && y > edgeY!) edge = "top";
       else if (atBottom() && y < edgeY!) edge = "bottom";
       else {
         edgeY = y;
         return;
       }
-      edgeY = y;
     }
     const d = edge === "top" ? y - edgeY! : edgeY! - y;
     if (d <= 0) {
@@ -222,7 +255,43 @@
       edgeY = y;
       return;
     }
+    // We own this gesture now: keep the browser from scrolling/cancelling it.
+    if (e.cancelable) e.preventDefault();
     stretch = edge === "top" ? rubber(d) : -rubber(d);
+  }
+
+  // Mouse wheel / touchpad: scrolling up past the top pulls too.
+  let wheelPull = 0;
+  let wheelTimer: ReturnType<typeof setTimeout> | undefined;
+  // A wheel gesture that started while scrolled down (fling momentum hitting
+  // the top) must not turn into a pull; wait for a pause first.
+  let wheelBlocked = false;
+  let wheelIdle: ReturnType<typeof setTimeout> | undefined;
+  function onWheel(e: WheelEvent) {
+    if (touching) return;
+    clearTimeout(wheelIdle);
+    wheelIdle = setTimeout(() => (wheelBlocked = false), 250);
+    if (!atTop() && !wheelPull) wheelBlocked = true;
+    if (wheelBlocked) return;
+    if (e.deltaY >= 0 || !atTop()) {
+      if (wheelPull) {
+        wheelPull = 0;
+        release();
+      }
+      return;
+    }
+    e.preventDefault();
+    springing = false;
+    edge = "top";
+    wheelPull += -e.deltaY * (e.deltaMode === 1 ? 16 : 1) * 0.5;
+    stretch = rubber(wheelPull);
+    clearTimeout(wheelTimer);
+    wheelTimer = setTimeout(() => {
+      if (armed && !busy) void store.sync();
+      wheelPull = 0;
+      edge = null;
+      release();
+    }, 180);
   }
 
   function onTouchEnd() {
@@ -250,7 +319,7 @@
       const near = r.center > approxTop - view.height && r.center < approxTop + 2 * view.height;
       let shift = 0;
       if (near) {
-        const thumb = r.els[0].querySelector<HTMLElement>(".thumb");
+        const thumb = r.els.map((el) => el.querySelector<HTMLElement>(".thumb")).find(Boolean);
         if (thumb) {
           const b = thumb.getBoundingClientRect();
           if (b.bottom > view.top && b.top < view.bottom) {
@@ -307,7 +376,8 @@
 </script>
 
 <div class="col">
-{#if store.source === "subscriptions" && store.channels.length > 1}
+<TopBar />
+{#if !store.results && store.source === "subscriptions" && store.channels.length > 1}
   <!-- Channel filter. data-noswipe: sideways scrolling here must not resize the bar. -->
   <div class="chips" data-noswipe>
     <button class:on={store.channel === null} onclick={() => (store.channel = null)}>
@@ -344,10 +414,6 @@
     aria-busy={busy}
     bind:this={scroller}
     onscroll={onScroll}
-    ontouchstart={onTouchStart}
-    ontouchmove={onTouchMove}
-    ontouchend={onTouchEnd}
-    ontouchcancel={onTouchEnd}
   >
     <div class="content" class:springing style="transform: translateY({stretch}px)">
       {#if entries.length === 0}
@@ -355,6 +421,12 @@
           {#if store.busy === "scraping"}
             <Icon name={SOURCES.find((s) => s.id === store.source)?.icon ?? "home"} size={64} />
             <p>Loading {SOURCES.find((s) => s.id === store.source)?.label}...</p>
+          {:else if store.busy === "searching"}
+            <Icon name="search" size={64} />
+            <p>Searching YouTube...</p>
+          {:else if store.results || store.query.trim()}
+            <Icon name="search" size={64} />
+            <p>No matches</p>
           {:else if store.stats.total === 0 && !isFiltered(store.source)}
             <Icon name={SOURCES.find((s) => s.id === store.source)?.icon ?? "home"} size={64} />
             <p>Nothing here. Pull down or tap <Icon name="sync" size={20} /> to refresh</p>

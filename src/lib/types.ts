@@ -89,4 +89,4 @@ export type Site = "youtube" | "gpt" | "linkedin";
 export type FeedSource = "home" | "subscriptions" | "history" | "watch_later";
 /** A page in the library: a YouTube list or the LinkedIn feed. */
 export type Source = FeedSource | "linkedin";
-export type View = "feed" | "player" | "post" | "filters" | "connections";
+export type View = "feed" | "player" | "filters" | "connections";

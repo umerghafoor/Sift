@@ -11,17 +11,19 @@
   }
 </script>
 
-<div class="reader">
+<!-- Popup over the feed: tap outside or the X to close. -->
+<div class="backdrop" role="presentation" data-noswipe onclick={(e) => e.target === e.currentTarget && onclose()}>
+  <div class="sheet" role="dialog" aria-modal="true" aria-label="LinkedIn post by {post.author}">
   <div class="topbar">
-    <button onclick={onclose} aria-label="Back" title="Back"><Icon name="back" size={34} /></button>
-    <span class="spacer"></span>
     <button class="open" onclick={openOnLinkedIn} title="Open on LinkedIn">
+      <Icon name="linkedin" size={30} />
       <span>Open on LinkedIn</span>
-      <Icon name="linkedin" size={32} />
     </button>
+    <span class="spacer"></span>
+    <button class="x" onclick={onclose} aria-label="Close" title="Close"><Icon name="close" size={34} /></button>
   </div>
 
-  <article class="post clay-grow">
+  <article class="post">
     <header>
       {#if post.avatar}
         <img class="avatar" src={post.avatar} alt="" draggable="false" />
@@ -51,43 +53,68 @@
       <img class="image" {src} alt="" loading="lazy" decoding="async" draggable="false" />
     {/each}
   </article>
+  </div>
 </div>
 
 <style>
-  .reader {
-    height: 100%;
+  .backdrop {
+    position: fixed;
+    inset: 0;
+    z-index: 50;
+    display: grid;
+    place-items: center;
+    padding: 24px;
+    background: rgba(8, 30, 56, 0.45);
+    animation: fade 0.18s ease-out;
+  }
+  .sheet {
+    width: min(100%, 820px);
+    max-height: 100%;
     overflow-y: auto;
     overscroll-behavior: contain;
-    padding: 16px;
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    gap: 14px;
+    background: var(--surface-solid);
+    border-radius: calc(var(--radius) + 6px);
+    animation: rise 0.24s cubic-bezier(0.22, 0.61, 0.36, 1);
+  }
+  @keyframes fade {
+    from {
+      opacity: 0;
+    }
+  }
+  @keyframes rise {
+    from {
+      opacity: 0;
+      transform: translateY(24px) scale(0.97);
+    }
   }
   .topbar {
-    width: min(100%, 860px);
+    position: sticky;
+    top: 0;
+    z-index: 1;
     display: flex;
     gap: 12px;
+    padding: 12px 12px 0;
+    background: var(--surface-solid);
   }
   .spacer {
     flex: 1;
   }
   .topbar button {
-    height: 68px;
+    height: 60px;
     display: flex;
     align-items: center;
     justify-content: center;
     gap: 12px;
   }
-  .topbar button:first-child {
-    width: 80px;
+  .topbar .x {
+    width: 68px;
     padding: 0;
   }
+  .topbar .open {
+    padding: 0 20px;
+  }
   .post {
-    width: min(100%, 860px);
-    background: var(--surface-solid);
-    border-radius: var(--radius);
-    padding: 24px;
+    padding: 12px 24px 24px;
     display: flex;
     flex-direction: column;
     gap: 18px;
@@ -131,6 +158,9 @@
   }
   .image {
     width: 100%;
+    max-height: 75vh;
+    object-fit: contain;
+    background: var(--surface-2);
     border-radius: calc(var(--radius) - 4px);
     display: block;
   }

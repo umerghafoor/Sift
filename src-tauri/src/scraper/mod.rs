@@ -37,6 +37,31 @@ pub async fn fetch_feed(
     Ok(serde_json::from_value(data)?)
 }
 
+/// YouTube search results (same reader as the feeds, on the results page).
+pub async fn search(app: &AppHandle, jobs: &WebJobs, query: &str, max_items: i64) -> Result<FeedScrape> {
+    let url = format!(
+        "https://www.youtube.com/results?search_query={}",
+        query
+            .bytes()
+            .map(|b| match b {
+                b'A'..=b'Z' | b'a'..=b'z' | b'0'..=b'9' | b'-' | b'_' | b'.' | b'~' => (b as char).to_string(),
+                b' ' => "+".to_string(),
+                _ => format!("%{b:02X}"),
+            })
+            .collect::<String>()
+    );
+    let data = jobs
+        .run(
+            app,
+            Site::YouTube,
+            Some(&url),
+            json!({ "kind": "feed", "maxItems": max_items }),
+            Duration::from_secs(90),
+        )
+        .await?;
+    Ok(serde_json::from_value(data)?)
+}
+
 #[derive(Debug, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct LinkedInScrape {
@@ -57,7 +82,7 @@ pub async fn fetch_linkedin(
             Site::LinkedIn,
             Some(Site::LinkedIn.home_url()),
             json!({ "kind": "feed", "maxItems": max_items }),
-            Duration::from_secs(150),
+            Duration::from_secs(200),
         )
         .await?;
     Ok(serde_json::from_value(data)?)

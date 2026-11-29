@@ -2,6 +2,7 @@
   import { onMount } from "svelte";
   import { fullscreen } from "./lib/fullscreen.svelte";
   import { installSquish } from "./lib/squish";
+  import { tick as tapSound } from "./lib/sound";
   import { store } from "./lib/store.svelte";
   import Connections from "./components/Connections.svelte";
   import Drawer from "./components/Drawer.svelte";
@@ -64,6 +65,10 @@
 
   function onKey(e: KeyboardEvent) {
     if (store.view === "player") return;
+    if (e.key === "Escape" && store.currentPost) {
+      store.closePost();
+      return;
+    }
     if (e.key === "F11") {
       e.preventDefault();
       void fullscreen.toggle();
@@ -75,7 +80,16 @@
   onMount(() => {
     void store.init();
     void fullscreen.sync();
-    return installSquish();
+    // Soft tick on every tap of a button or card.
+    const onTap = (e: MouseEvent) => {
+      if ((e.target as Element | null)?.closest?.("button:not(:disabled)")) tapSound();
+    };
+    document.addEventListener("click", onTap, true);
+    const unsquish = installSquish();
+    return () => {
+      unsquish();
+      document.removeEventListener("click", onTap, true);
+    };
   });
 </script>
 
@@ -99,8 +113,6 @@
         onclose={() => store.close()}
         onopen={(i) => (store.current = i)}
       />
-    {:else if store.view === "post" && store.currentPost}
-      <PostReader post={store.currentPost} onclose={() => store.closePost()} />
     {:else if store.view === "filters"}
       <Filters />
     {:else if store.view === "connections"}
@@ -109,6 +121,10 @@
       <Feed />
     {/if}
   </main>
+
+  {#if store.currentPost && store.view !== "player"}
+    <PostReader post={store.currentPost} onclose={() => store.closePost()} />
+  {/if}
 
   {#if store.view !== "player"}
     <Drawer />

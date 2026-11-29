@@ -1,5 +1,6 @@
 import { invoke } from "@tauri-apps/api/core";
 import type {
+  FeedItem,
   FeedPayload,
   FilterSummary,
   Preset,
@@ -32,6 +33,8 @@ export const hideSite = (site: Site) => invoke<void>("hide_site", { site });
 export const getPosts = () => invoke<Post[]>("get_posts");
 export const refreshLinkedIn = () => invoke<number>("refresh_linkedin");
 export const openPost = (url: string) => invoke<void>("open_post", { url });
+
+export const searchYoutube = (query: string) => invoke<FeedItem[]>("search_youtube", { query });
 
 export const videoDetails = (id: string) => invoke<VideoDetails>("video_details", { id });
 

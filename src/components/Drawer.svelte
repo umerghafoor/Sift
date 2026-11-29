@@ -5,6 +5,9 @@
   import { isFiltered, sourcesFor, store } from "../lib/store.svelte";
   import type { Preset, View } from "../lib/types";
   import Icon from "./Icon.svelte";
+  import { sounds } from "../lib/sound";
+
+  let soundsOn = $state(sounds.on);
 
   const pages: { id: View; label: string; icon: IconName }[] = [
     { id: "filters", label: "Edit filters", icon: "edit" },
@@ -73,6 +76,21 @@
       >
         <Icon name="linkedin" /><span>LinkedIn in Home</span>
         <span class="switch" class:on={store.linkedinEnabled}><span class="knob"></span></span>
+      </button>
+    </div>
+
+    <div class="label">Feel</div>
+    <div class="group">
+      <button
+        role="switch"
+        aria-checked={soundsOn}
+        onclick={() => {
+          soundsOn = !soundsOn;
+          sounds.set(soundsOn);
+        }}
+      >
+        <Icon name={soundsOn ? "volume" : "mute"} /><span>Tap sounds</span>
+        <span class="switch" class:on={soundsOn}><span class="knob"></span></span>
       </button>
     </div>
 
