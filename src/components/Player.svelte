@@ -46,6 +46,7 @@
 
   let ready = $state(false);
   let playing = $state(false);
+  let buffering = $state(false);
   let current = $state(0);
   let duration = $state(0);
   let scrub = $state<number | null>(null);
@@ -195,6 +196,7 @@
 
   function onStateChange(e: { data: number }) {
     playing = e.data === PlayerState.PLAYING || e.data === PlayerState.BUFFERING;
+    buffering = e.data === PlayerState.BUFFERING;
     if (e.data === PlayerState.PLAYING) error = "";
     if (e.data === PlayerState.ENDED) {
       persist(true);
@@ -357,6 +359,12 @@
         onpointerup={gestureUp}
         onpointercancel={gestureUp}
       ></div>
+      {#if ready && !error && !passThrough && (!playing || buffering)}
+        <!-- Covers YouTube's own center play button / spinner. -->
+        <div class="cover" class:spin={buffering}>
+          <Icon name={buffering ? "sync" : "play"} size={64} />
+        </div>
+      {/if}
       {#if hud}<div class="hud">{hud}</div>{/if}
       {#if error}<div class="notice">{error}</div>{/if}
       {#if !ready && !error}<div class="notice soft">Loading player...</div>{/if}
@@ -552,6 +560,28 @@
   }
   .overlay.through {
     pointer-events: none;
+  }
+  .cover {
+    position: absolute;
+    left: 50%;
+    top: 50%;
+    transform: translate(-50%, -50%);
+    width: clamp(110px, 9vw, 150px);
+    aspect-ratio: 1;
+    border-radius: 50%;
+    background: var(--surface);
+    box-shadow: var(--clay);
+    display: grid;
+    place-items: center;
+    pointer-events: none;
+  }
+  .cover.spin :global(svg) {
+    animation: cover-spin 0.9s linear infinite;
+  }
+  @keyframes cover-spin {
+    to {
+      transform: rotate(360deg);
+    }
   }
   .hud {
     position: absolute;
