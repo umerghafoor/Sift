@@ -20,6 +20,7 @@
   class="card clay-grow"
   class:wide
   class:has-image={!!image}
+  class:short={post.text.length < 180}
   style="--grow-delay: {Math.min(index, 12) * 35}ms{rowStart ? '; grid-column-start: 1' : ''}"
   onclick={() => onopen(post)}
 >
@@ -47,7 +48,8 @@
 
   {#if image}
     <div class="media">
-      <img src={image} alt="" loading="lazy" decoding="async" draggable="false" referrerpolicy="no-referrer" />
+      {#if wide}<img class="backdrop" src={image} alt="" aria-hidden="true" draggable="false" referrerpolicy="no-referrer" />{/if}
+      <img class="pic" src={image} alt="" loading="lazy" decoding="async" draggable="false" referrerpolicy="no-referrer" />
       {#if post.hasVideo}<span class="play"><Icon name="play" size={40} /></span>{/if}
     </div>
   {/if}
@@ -78,11 +80,57 @@
   .card.wide {
     grid-column-end: span 2;
   }
+  /* Same height as a video tile beside it, so rows have no gaps.
+     The text area fades out instead of stretching the card. */
+  .card.wide {
+    height: calc(var(--col-w, 300px) * 0.5625 + 92px);
+    grid-template-rows: auto minmax(0, 1fr);
+    align-content: stretch;
+    overflow: hidden;
+  }
   .card.wide.has-image {
     grid-template-columns: 1fr 1fr;
     grid-template-areas: "media who" "media text";
-    grid-template-rows: auto 1fr;
     column-gap: 18px;
+  }
+  .card.wide .media {
+    height: 100%;
+    min-height: 0;
+  }
+  .card.wide .media .pic {
+    position: absolute;
+    inset: 0;
+    height: 100%;
+    max-height: none;
+  }
+  .card.wide:not(.has-image) {
+    grid-template-areas: "who" "text";
+  }
+  /* Blurred copy fills the sides of a picture that is not 16:9. */
+  .backdrop {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    filter: blur(22px) saturate(1.2);
+    transform: scale(1.25);
+    opacity: 0.7;
+  }
+  .card.wide .text {
+    min-height: 0;
+    display: block;
+    -webkit-line-clamp: none;
+    line-clamp: none;
+    mask-image: linear-gradient(to bottom, #000 calc(100% - 48px), transparent);
+    -webkit-mask-image: linear-gradient(to bottom, #000 calc(100% - 48px), transparent);
+  }
+  /* Short posts: larger type fills the space. */
+  .card.wide.short .text {
+    font-size: 19px;
+    line-height: 1.4;
+    mask-image: none;
+    -webkit-mask-image: none;
   }
   .card:active:not(:disabled) {
     background: var(--surface-2);
@@ -142,7 +190,7 @@
     display: grid;
     place-items: center;
   }
-  .media img {
+  .media .pic {
     width: 100%;
     height: auto;
     max-height: 560px;
@@ -171,9 +219,5 @@
     -webkit-line-clamp: 7;
     line-clamp: 7;
   }
-  /* Beside a picture the text can run as tall as the picture. */
-  .wide.has-image .text {
-    -webkit-line-clamp: 14;
-    line-clamp: 14;
-  }
+
 </style>

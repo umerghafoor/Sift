@@ -51,6 +51,7 @@
   // Grid: minmax(300px, 1fr) columns, 20px gap, 12px right padding.
   const columns = $derived(Math.max(1, Math.floor((wrapW - 12 + 20) / (300 + 20))));
   const entries = $derived(store.entriesFor(columns));
+  const colW = $derived(Math.max(200, (wrapW - 12 - (columns - 1) * 20) / columns));
   let wrapH = $state(0);
 
   // Transparency mask with rounded notches at each column's top and bottom
@@ -439,7 +440,7 @@
           {/if}
         </div>
       {:else}
-        <div class="grid" bind:this={grid}>
+        <div class="grid" bind:this={grid} style="--col-w: {colW}px">
           {#each entries as entry, i (entry.kind === "video" ? entry.item.id : entry.post.id)}
             {#if entry.kind === "video"}
               <VideoCard item={entry.item} index={i} rowStart={entry.rowStart} onopen={(it) => store.open(it)} />
