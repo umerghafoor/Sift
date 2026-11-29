@@ -116,9 +116,8 @@ export function done() {
 }
 
 // ---- Pencil-on-paper scratch while scrolling -------------------------------
-// A looped noise buffer with a "paper grain" texture baked in (random bursts),
-// band-passed to a graphite hiss. Its volume and brightness follow the scroll
-// speed and it fades out shortly after scrolling stops.
+// A looped, even noise buffer played slowly and band-passed to a soft rub.
+// Same level and tone at any scroll speed; fades out when scrolling stops.
 
 let scratchSrc: AudioBufferSourceNode | null = null;
 let scratchGain: GainNode | null = null;
@@ -130,15 +129,8 @@ function grainBuffer(a: AudioContext): AudioBuffer {
   const len = Math.floor(a.sampleRate * 3);
   const buf = a.createBuffer(1, len, a.sampleRate);
   const d = buf.getChannelData(0);
-  let env = 0;
-  for (let i = 0; i < len; i++) {
-    // Short random bursts (graphite catching paper fibres) over a soft bed.
-    // Slow strokes: few bursts, each lasting ~60ms.
-    if (Math.random() < 0.0002) env = 0.6 + Math.random() * 0.4;
-    env *= 0.99965;
-    const grain = 0.25 + env;
-    d[i] = (Math.random() * 2 - 1) * grain;
-  }
+  // Even noise, no random bursts: the sound stays uniform.
+  for (let i = 0; i < len; i++) d[i] = (Math.random() * 2 - 1) * 0.5;
   return buf;
 }
 
@@ -152,7 +144,7 @@ function startScratch(a: AudioContext) {
   hp.frequency.value = 900;
   const bp = a.createBiquadFilter();
   bp.type = "bandpass";
-  bp.frequency.value = 3200;
+  bp.frequency.value = 1300;
   bp.Q.value = 0.6;
   const g = a.createGain();
   g.gain.value = 0;
@@ -170,12 +162,9 @@ export function scratch(speed: number) {
   const a = audio();
   if (!a) return;
   if (!scratchSrc) startScratch(a);
-  const s = Math.min(1, speed / 3);
-  const t = a.currentTime;
+  void speed; // uniform: same level and tone at any scroll speed
   // Squared so the slider feels even; the default (0.25) is very soft.
-  scratchGain!.gain.setTargetAtTime(scrollVol * scrollVol * 0.5 * (0.4 + 0.6 * s), t, 0.06);
-  scratchFilter!.frequency.setTargetAtTime(1200 + 400 * s, t, 0.2);
-  scratchSrc!.playbackRate.setTargetAtTime(0.12 + 0.05 * s, t, 0.2);
+  scratchGain!.gain.setTargetAtTime(scrollVol * scrollVol * 0.35, a.currentTime, 0.06);
   clearTimeout(scratchIdle);
   clearTimeout(scratchStop);
   // Lift the pencil when scrolling pauses; free the nodes a bit later.
